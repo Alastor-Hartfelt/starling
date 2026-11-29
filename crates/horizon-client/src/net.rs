@@ -211,6 +211,7 @@ impl Wire {
                 | play::Serverbound::PickItemFromBlock(_)
                 | play::Serverbound::PickItemFromEntity(_)
                 | play::Serverbound::RenameItem(_)
+                | play::Serverbound::SelectBundleItem(_)
                 | play::Serverbound::SelectTrade(_)
                 | play::Serverbound::SetBeacon(_)
                 | play::Serverbound::PlaceRecipe(_)
@@ -1751,6 +1752,32 @@ fn continues_after_failed_join(lan: bool, signed_in: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn radio_bundle_sends_selection_changes_and_hover_reset() {
+        let wire = Wire::Radio12111(radio_12111::BlockStateTarget::Engine26_3);
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let stream = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (peer, _) = listener.accept().unwrap();
+        peer.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let mut server = Connection::from_stream(peer).unwrap();
+        let (_, mut writer) = Connection::from_stream(stream).unwrap().split();
+
+        // Protocol 774 sends the menu slot and the signed selection as VarInts.
+        for (index, expected) in [
+            (2, &[36, 2][..]),
+            (1, &[36, 1][..]),
+            (-1, &[36, 255, 255, 255, 255, 15][..]),
+        ] {
+            wire.send_play(
+                &mut writer,
+                play::Serverbound::SelectBundleItem(play::SelectBundleItem { slot: 36, index }),
+                false,
+            )
+            .unwrap();
+            assert_eq!(server.recv().unwrap(), (0x02, expected.to_vec()));
+        }
+    }
 
     #[test]
     fn radio_anvil_sends_new_names_and_clears_them() {
