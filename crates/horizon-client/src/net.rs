@@ -331,6 +331,25 @@ impl Wire {
             canonical::MERCHANT_OFFERS => play::Clientbound::MerchantOffers(
                 radio_12111::decode_merchant_offers(payload, blocks)?,
             ),
+            canonical::SET_TIME => {
+                // Protocol 774 has one day clock for the current level.
+                let mut r = horizon_protocol::buf::Reader::new(payload);
+                let game_time = r.i64()?;
+                let total_ticks = r.i64()?;
+                let ticking = r.bool()?;
+                if r.remaining() != 0 {
+                    return Err(horizon_protocol::Error::new("trailing bytes in 1.21.11 time update"));
+                }
+                play::Clientbound::SetTime(play::SetTime {
+                    game_time,
+                    clocks: vec![play::ClockState {
+                        clock: 0,
+                        total_ticks,
+                        partial_tick: 0.0,
+                        rate: if ticking { 1.0 } else { 0.0 },
+                    }],
+                })
+            }
             canonical::COMMANDS => play::Clientbound::Commands(radio_12111::decode_commands(payload)?),
             canonical::SET_PLAYER_TEAM => {
                 play::Clientbound::SetPlayerTeam(radio_12111::decode_team(payload)?)
@@ -1752,6 +1771,51 @@ fn continues_after_failed_join(lan: bool, signed_in: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn radio_12111_daylight_uses_server_day_time_and_cycle_flag() {
+        use horizon_protocol::buf::Writer;
+
+        let wire = Wire::Radio12111(radio_12111::BlockStateTarget::Engine26_3);
+        let id = wire.version().clientbound_id(State::Play, 0x6f).unwrap();
+        for (day_time, ticking) in [(18000, true), (6000, false), (0, false)] {
+            let mut body = Writer::new();
+            body.i64(72000);
+            body.i64(day_time);
+            body.bool(ticking);
+            let Some(play::Clientbound::SetTime(time)) = wire.decode_play(id, &body.data).unwrap()
+            else {
+                panic!("expected server time update");
+            };
+            assert_eq!(time.game_time, 72000);
+            assert_eq!(time.clocks.len(), 1);
+            assert_eq!(time.clocks[0].total_ticks, day_time);
+            assert_eq!(time.clocks[0].rate, if ticking { 1.0 } else { 0.0 });
+        }
+    }
+
+    #[test]
+    fn radio_mob_equipment_keeps_chestplate_and_helmet_slots() {
+        use horizon_protocol::buf::Writer;
+
+        let wire = Wire::Radio12111(radio_12111::BlockStateTarget::Native12111);
+        let mut body = Writer::new();
+        body.varint(91);
+        for (slot, item) in [(0x84, 967), (5, 966)] {
+            body.u8(slot);
+            for value in [1, item, 0, 0] {
+                body.varint(value);
+            }
+        }
+        let Some(play::Clientbound::SetEquipment(equipment)) =
+            wire.decode_play(ids::play::clientbound::SET_EQUIPMENT, &body.data).unwrap()
+        else {
+            panic!("expected equipment update");
+        };
+        let gear: Vec<_> = equipment.slots.iter()
+            .map(|(slot, stack)| (*slot, stack.as_ref().unwrap().item)).collect();
+        assert_eq!(gear, [(4, 967), (5, 966)]);
+    }
 
     #[test]
     fn radio_bundle_sends_selection_changes_and_hover_reset() {

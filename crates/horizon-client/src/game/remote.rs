@@ -4779,8 +4779,13 @@ impl Game<'_> {
             // sky follows game_time and looks inverted vs the server's day.
             C::SetTime(p) => {
                 self.world.game_time = p.game_time;
-                self.remote_clock_tick();
-                let clock = {
+                // A 1.21.11 update carries the absolute state of this level's
+                // clock. There is no world_clock registry to select it from.
+                let clock = if let Some(r) = self.remote.as_mut().filter(|r| r.session.is_radio_12111()) {
+                    r.clock_game_time = p.game_time;
+                    p.clocks.first().cloned()
+                } else {
+                    self.remote_clock_tick();
                     let r = self.remote.as_ref();
                     let names =
                         r.and_then(|r| r.registries.registries.get("minecraft:world_clock"));
