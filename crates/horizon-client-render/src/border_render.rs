@@ -108,6 +108,7 @@ pub struct BorderRenderer {
     last_min_x: f64,
     last_min_z: f64,
     last_border: [f64; 4],
+    last_view: (f64, f32),
     /// Four quads: south, west, north, east (`get2DDataValue` order).
     pub vertices: [BorderVertex; 16],
 }
@@ -119,6 +120,7 @@ impl Default for BorderRenderer {
             last_min_x: 0.0,
             last_min_z: 0.0,
             last_border: [0.0; 4],
+            last_view: (0.0, 0.0),
             vertices: [[0.0; 5]; 16],
         }
     }
@@ -158,7 +160,9 @@ impl BorderRenderer {
         let v0 = (-frac(camera[1] * 0.5)) as f32;
         let v1 = v0 + half_height;
         let border = [state.min_x, state.min_z, state.max_x, state.max_z];
-        if self.needs_rebuild || border != self.last_border {
+        let view = (render_distance, depth_far);
+        if self.needs_rebuild || border != self.last_border || view != self.last_view {
+            self.last_view = view;
             self.rebuild(
                 state,
                 render_distance,
@@ -261,6 +265,23 @@ impl BorderRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changing_view_distance_resizes_the_wall_while_stationary() {
+        let mut border = WorldBorder::default();
+        border.set_size(2000.0);
+        let camera = [990.0, 64.0, 0.0];
+        let mut state = BorderRenderState::default();
+        let mut renderer = BorderRenderer::default();
+        for distance in [128.0, 512.0] {
+            extract(&border, 0.0, camera, distance, &mut state);
+            assert!(renderer.prepare(&state, camera, distance, 1024.0));
+            assert!(renderer.take_rebuilt());
+            assert_eq!(renderer.vertices[12][2], (distance * 2.0) as f32);
+        }
+        assert!(renderer.prepare(&state, camera, 512.0, 2048.0));
+        assert_eq!(renderer.vertices[14][1], 2048.0);
+    }
 
     #[test]
     fn near_wall_is_drawn_and_tinted() {

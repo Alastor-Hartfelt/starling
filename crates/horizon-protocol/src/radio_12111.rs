@@ -842,6 +842,7 @@ fn read_added_components(
             | component::REPAIRABLE
             | component::GLIDER
             | component::BLOCK_STATE
+            | component::BEES
             | component::BASE_COLOR
             | component::BANNER_PATTERNS
             | component::WRITABLE_BOOK_CONTENT
@@ -1439,6 +1440,39 @@ mod tests {
             Some(Component::LodestoneTracker { target: Some((dim, _)), tracked: true })
             if dim == "minecraft:overworld"));
         assert_eq!(item(3).count, 32);
+        assert_eq!(packet.carried.unwrap().count, 2);
+    }
+
+    #[test]
+    fn hive_occupants_preserve_the_following_slot_and_cursor() {
+        let mut bees = Writer::new();
+        bees.varint(1); // One occupant.
+        bees.varint(9); // Entity type.
+        bees.bytes(&[10, 0]); // Empty entity compound.
+        bees.varint(128);
+        bees.varint(600);
+
+        let mut w = Writer::new();
+        for field in [0, 5, 2, 1, 1, 1, 0, 75] {
+            w.varint(field);
+        }
+        w.bytes(&bees.data);
+        for field in [32, 1, 0, 0, 2, 1, 0, 0] {
+            w.varint(field);
+        }
+        let play::Clientbound::ContainerSetContent(packet) = decode_inventory_for(
+            ids::play::clientbound::CONTAINER_SET_CONTENT,
+            &w.data,
+            BlockStateTarget::Native12111,
+        )
+        .unwrap() else {
+            panic!("expected inventory snapshot");
+        };
+        assert_eq!(
+            packet.items[0].as_ref().unwrap().component(component::BEES),
+            Some(&Component::Raw(bees.data))
+        );
+        assert_eq!(packet.items[1].as_ref().unwrap().count, 32);
         assert_eq!(packet.carried.unwrap().count, 2);
     }
 
