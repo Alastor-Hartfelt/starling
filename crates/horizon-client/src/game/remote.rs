@@ -567,6 +567,7 @@ pub(super) struct Remote {
     /// `ClientPacketListener.levelLoadTracker`: the loading screen after a login
     /// or respawn, until the player's section is shown.
     pub(super) level_load: horizon_client::level_loading::LevelLoadTracker,
+    level_load_started_ms: u64,
     /// The ClientInformation last sent (`Options.broadcastOptions` sends it
     /// again when a view distance, Chat, skin or Main Hand option changes).
     sent_info: horizon_protocol::packets::configuration::ClientInformation,
@@ -1242,6 +1243,7 @@ impl Game<'_> {
             setbacks: 0,
             player_attributes: Vec::new(),
             heard_level: None,
+            level_load_started_ms: 0,
             level_load: horizon_client::level_loading::LevelLoadTracker::new(0),
             sent_info: info,
             predictions: Default::default(),
@@ -2612,7 +2614,8 @@ impl Game<'_> {
         }
         // startWaitingForNewLevel: `LevelLoadTracker.startClientLoad` and the
         // `LevelLoadingScreen`.
-        r.level_load.start_client_load(client_millis(), reason);
+        r.level_load_started_ms = client_millis();
+        r.level_load.start_client_load(r.level_load_started_ms, reason);
         // A replacement LocalPlayer has a fresh sendPosition baseline.
         r.position_sender = Default::default();
         r.predictions.clear();
@@ -6370,8 +6373,8 @@ impl Game<'_> {
         if !r.loaded_sent {
             r.loaded_sent = true;
             log::info!(
-                "Horizon: the level around the player was ready {} ms after the play phase began",
-                r.play_began.map_or(0, |at| at.elapsed().as_millis())
+                "Horizon: the level around the player was ready {} ms after this level started loading",
+                now.saturating_sub(r.level_load_started_ms)
             );
             self.send(S::PlayerLoaded(Empty));
         }
@@ -9137,13 +9140,8 @@ impl Game<'_> {
             return;
         };
         let stack = self.stack_in(slot).cloned();
-        // The server's slot update ends the charge, even if the button is held.
-        if stack.as_ref().is_some_and(|s| {
-            &*s.item == "minecraft:crossbow" && s.data().is_some_and(|d| !d.charged.is_empty())
-        }) {
-            self.using = None;
-            return;
-        }
+        // Loading changes the crossbow's components while use is still held.
+        // Keep using it until release, or held-use repeat can fire the new load.
         // The use stops when the hand no longer holds the item it began with
         // (ItemStack.isSameItem).
         let item = stack.as_ref().map(|s| Arc::clone(&s.item));
