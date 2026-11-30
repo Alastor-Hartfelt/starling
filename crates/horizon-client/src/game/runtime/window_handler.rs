@@ -307,12 +307,36 @@ impl Game<'_> {
             event_loop.exit();
             return;
         }
-        if self.renderer.as_ref().is_some_and(|r| r.detached) {
-            // No window to draw in (Android in the background): wake now and then for the
-            // control socket instead of spinning.
-            event_loop.set_control_flow(ControlFlow::WaitUntil(
-                Instant::now() + Duration::from_millis(100),
-            ));
+        let detached = self.renderer.as_ref().is_some_and(|r| r.detached);
+        let background_server =
+            cfg!(target_os = "android") && self.remote.is_some() && (!self.focused || detached);
+        let now = Instant::now();
+        let elapsed = now.duration_since(self.previous);
+        let interval = Duration::from_millis(50);
+        if background_server && elapsed >= interval {
+            // Android can stop sending redraws while the event loop still runs.
+            // Drain packets in order and share the redraw clock to avoid double ticks.
+            self.previous = now;
+            if let Err(error) = self.poll_remote() {
+                log::warn!("Horizon: {error}");
+            }
+            if self.remote.is_some() && self.title.is_none() {
+                let target = self.tick_target_millis();
+                let steps = self.clock.advance(elapsed, target);
+                if let Err(error) = self.client_tick_steps(steps, None) {
+                    self.error = Some(error);
+                    self.exit_on_error(event_loop);
+                    return;
+                }
+            }
+        }
+        if detached {
+            let delay = if background_server {
+                interval
+            } else {
+                Duration::from_millis(100)
+            };
+            event_loop.set_control_flow(ControlFlow::WaitUntil(now + delay));
             return;
         }
         if let Some(w) = &self.window {

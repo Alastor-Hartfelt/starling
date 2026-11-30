@@ -969,12 +969,13 @@ mod input {
     /// their class bits.
     const SOURCE_MOUSE: u32 = 0x2000;
     const SOURCE_MOUSE_RELATIVE: u32 = 0x0002_0000;
-    /// `MotionEvent.BUTTON_PRIMARY`, `_SECONDARY` and `_TERTIARY`. The back and forward buttons
-    /// are left to Android, which makes the Back and Forward keys of them.
-    const BUTTONS: [(u32, MouseButton); 3] = [
+    /// Android MotionEvent button masks, shared by captured and uncaptured mice.
+    const BUTTONS: [(u32, MouseButton); 5] = [
         (1, MouseButton::Left),
         (2, MouseButton::Right),
         (4, MouseButton::Middle),
+        (8, MouseButton::Back),
+        (16, MouseButton::Forward),
     ];
     /// The most mouse events kept for a game that is not reading them (a save on quit).
     const MOUSE_QUEUE: usize = 512;
@@ -997,6 +998,7 @@ mod input {
         taken: bool,
         events: Vec<MouseEvent>,
         buttons: u32,
+        key_buttons: u32,
         at: Option<(f32, f32)>,
     }
 
@@ -1005,6 +1007,7 @@ mod input {
         taken: false,
         events: Vec::new(),
         buttons: 0,
+        key_buttons: 0,
         at: None,
     });
     /// A physical keyboard's key went down since the game last asked.
@@ -1027,6 +1030,31 @@ mod input {
             KeyAction::Up => false,
             _ => return None,
         };
+        // Some mice also emit Android BACK/FORWARD keys. Share the motion
+        // mask so a press reported both ways only reaches the binding once.
+        if source & (SOURCE_MOUSE | SOURCE_MOUSE_RELATIVE) != 0
+            && let Some((bit, button)) = match code {
+                4 => Some((8, MouseButton::Back)),
+                125 => Some((16, MouseButton::Forward)),
+                _ => None,
+            }
+        {
+            let mut mouse = MOUSE.lock().unwrap_or_else(|e| e.into_inner());
+            if mouse.taken {
+                let before = mouse.buttons | mouse.key_buttons;
+                if down {
+                    mouse.key_buttons |= bit;
+                } else {
+                    mouse.key_buttons &= !bit;
+                }
+                if (before ^ (mouse.buttons | mouse.key_buttons)) & bit != 0
+                    && mouse.events.len() < MOUSE_QUEUE
+                {
+                    mouse.events.push(MouseEvent::Button(button, down));
+                }
+                return Some(InputStatus::Handled);
+            }
+        }
         if let Some(button) = pad::pad_key(source, code) {
             let mut pads = PADS.lock().unwrap_or_else(|e| e.into_inner());
             pads.key(key.device_id(), button, down);
@@ -1108,7 +1136,7 @@ mod input {
         }
         let buttons = motion.button_state().0;
         for (bit, button) in BUTTONS {
-            if (buttons ^ mouse.buttons) & bit != 0 {
+            if (buttons ^ mouse.buttons) & !mouse.key_buttons & bit != 0 {
                 events.push(MouseEvent::Button(button, buttons & bit != 0));
             }
         }

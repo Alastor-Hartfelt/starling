@@ -472,6 +472,8 @@ impl Audio {
 
 pub struct Audio {
     _stream: Option<Stream>,
+    #[cfg(feature = "audio")]
+    output_paused: bool,
     device_name: String,
     pub engine: SoundEngine,
     backend: MixerBackend,
@@ -1497,6 +1499,8 @@ impl Audio {
         };
         Self {
             _stream: stream,
+            #[cfg(feature = "audio")]
+            output_paused: false,
             device_name: target_device.to_owned(),
             engine,
             backend: MixerBackend {
@@ -1581,6 +1585,7 @@ impl Audio {
             return Ok(());
         }
         self._stream = Some(Self::open_named(self.backend.mixer.clone(), name)?);
+        self.output_paused = false;
         self.device_name = name.to_owned();
         self.backend.live = true;
         self.engine.loaded = true;
@@ -1666,6 +1671,8 @@ impl Audio {
         engine.loaded = self.backend.live;
         Self {
             _stream: None,
+            #[cfg(feature = "audio")]
+            output_paused: false,
             device_name: self.device_name.clone(),
             engine,
             backend: MixerBackend {
@@ -1915,19 +1922,27 @@ impl Audio {
     /// `resume_output`, which plays on where it was.
     pub fn suspend_output(&mut self) {
         #[cfg(feature = "audio")]
-        if let Some(stream) = &self._stream {
+        if !self.output_paused
+            && let Some(stream) = &self._stream
+        {
             use cpal::traits::StreamTrait;
             if let Err(e) = stream.pause() {
                 log::warn!("Horizon: pausing the sound output: {e}");
+            } else {
+                self.output_paused = true;
             }
         }
     }
     pub fn resume_output(&mut self) {
         #[cfg(feature = "audio")]
-        if let Some(stream) = &self._stream {
+        if self.output_paused
+            && let Some(stream) = &self._stream
+        {
             use cpal::traits::StreamTrait;
             if let Err(e) = stream.play() {
                 log::warn!("Horizon: resuming the sound output: {e}");
+            } else {
+                self.output_paused = false;
             }
         }
     }

@@ -683,19 +683,22 @@ fn store_wanted() -> Result<StoreWanted, String> {
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
     paths.retain(|p| native_file(p));
-    paths.sort_by_key(|p| (p.extension().is_some_and(|e| e == "hmod"), p.clone()));
+    paths.sort();
     let mut seen = BTreeSet::new();
     let mut wanted = Vec::new();
-    let mut old = Vec::new();
+    let mut old = BTreeSet::new();
     for path in paths {
         let Ok(bundle) = horizon_mod_package::index::native::Any::read(&path) else {
             continue;
         };
-        if off.contains(bundle.id()) || !seen.insert(bundle.id().to_owned()) {
+        if off.contains(bundle.id()) {
             continue;
         }
         if !matches!(bundle, horizon_mod_package::index::native::Any::Flat(_)) {
-            old.push(bundle.id().to_owned());
+            old.insert(bundle.id().to_owned());
+            continue;
+        }
+        if !seen.insert(bundle.id().to_owned()) {
             continue;
         }
         let source =
@@ -708,6 +711,7 @@ fn store_wanted() -> Result<StoreWanted, String> {
             },
         ));
     }
+    let old = old.difference(&seen).cloned().collect();
     Ok(StoreWanted { mods: wanted, old })
 }
 
@@ -1377,7 +1381,6 @@ fn compile(version: &str, github: bool, shared: &Mutex<Shared>) -> Result<String
     } else {
         "Sending the mod to the build server...".into()
     });
-    let body = bundles_body()?;
     let via = if github { "&via=github" } else { "" };
     let longest = if github { LONGEST_ON_GITHUB } else { LONGEST };
     let started = Instant::now();
@@ -1394,6 +1397,7 @@ fn compile(version: &str, github: bool, shared: &Mutex<Shared>) -> Result<String
             FromStore::NotHere(why) => return Err(why),
         }
     }
+    let body = bundles_body()?;
     // The machine that builds sleeps until it is asked: the gateway says so while it wakes.
     let (job, repo) = loop {
         asked += 1;
