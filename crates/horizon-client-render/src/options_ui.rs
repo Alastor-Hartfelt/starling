@@ -15,7 +15,7 @@ use crate::{
     gamepad::{self, GlyphStyle},
     hdr_calibration::Picture,
     hud::{HudAtlas, HudBatch, rgba},
-    keybinds::{self, CATEGORIES, KeyBinds, MAPPINGS},
+    keybinds::{self, CATEGORIES, KeyBinds},
     lang::{self, LanguageInfo},
     own_buttons,
     settings::{SOUND_SOURCES, Settings},
@@ -1698,7 +1698,7 @@ fn key_conflicts(
     use crate::mod_list::{KeyConflictContext, bindings_conflict};
     let binding = (key, modifiers, context, at_default);
     let mut conflicts = Vec::new();
-    for &(name, _, _) in keybinds::MAPPINGS {
+    for &(name, _, _) in keybinds::all_mappings() {
         if !(owner.is_empty() && name == id)
             && bindings_conflict(
                 binding,
@@ -5030,8 +5030,13 @@ impl OptionsUi {
             Page::CustomDraw(id) => vec![Row::Canvas(id)],
             Page::CustomPick(id, CustomPick::Control) => {
                 let mut mappings: Vec<(&'static str, &'static str)> =
-                    MAPPINGS.iter().map(|(n, _, c)| (*n, *c)).collect();
-                mappings.retain(|(name, _)| keybinds::key_code(s.keys.get(name)).is_some());
+                    keybinds::all_mappings().map(|(n, _, c)| (*n, *c)).collect();
+                mappings.retain(|(name, _)| {
+                    matches!(
+                        *name,
+                        "key.starling.elytra_swap" | "key.starling.elytra_equip"
+                    ) || keybinds::key_code(s.keys.get(name)).is_some()
+                });
                 mappings.sort_by(|a, b| {
                     let ca = CATEGORIES.iter().position(|c| *c == a.1).unwrap_or(99);
                     let cb = CATEGORIES.iter().position(|c| *c == b.1).unwrap_or(99);

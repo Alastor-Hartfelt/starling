@@ -324,7 +324,7 @@ impl OptionsUi {
                         .map(|a| (a.0, "movement"))
                         .collect()
                 } else {
-                    MAPPINGS.iter().map(|(n, _, c)| (*n, *c)).collect()
+                    keybinds::all_mappings().map(|(n, _, c)| (*n, *c)).collect()
                 };
                 let query = self.settings_search.value.to_lowercase();
                 mappings.retain(|(name, _)| {
@@ -456,7 +456,9 @@ impl OptionsUi {
                             .find(|a| a.0 == name)
                             .map_or("", |a| a.0)
                     } else {
-                        MAPPINGS.iter().find(|m| m.0 == name).map_or("", |m| m.0)
+                        keybinds::all_mappings()
+                            .find(|m| m.0 == name)
+                            .map_or("", |m| m.0)
                     };
                     out.push(button(change_x, y, 75.0, message, Act::Key(name_static)));
                     if !conflicts.is_empty() {

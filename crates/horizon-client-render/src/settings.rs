@@ -465,6 +465,13 @@ impl Settings {
         // Horizon's own key bindings live in horizon-extras.txt, not in options.txt.
         let emote = settings.extras.emote_key.clone();
         settings.keys.set("key.emote", &emote);
+        settings
+            .keys
+            .set("key.starling.elytra_swap", &settings.extras.elytra_swap_key);
+        settings.keys.set(
+            "key.starling.elytra_equip",
+            &settings.extras.elytra_equip_key,
+        );
         // The loaded set is the active one: `keybind` text components show its keys.
         settings.keys.sync_action_bindings();
         // `Options.load`: `sharePresence` decides what the friends service posts.
@@ -758,7 +765,9 @@ impl Settings {
             ..Self::from_file(file)
         };
         // Horizon's own bindings aren't in options.txt.
-        next.keys.set("key.emote", self.keys.get("key.emote"));
+        for (name, binding) in self.keys.horizon_saved() {
+            next.keys.set(name, &binding);
+        }
         Ok(next)
     }
     /// The `options.txt` text (Options.save).
@@ -776,6 +785,8 @@ impl Settings {
             let _ = self.keypad.save(&dir.join("horizon-keypad.json"));
             let mut extras = self.extras.clone();
             extras.emote_key = self.keys.get("key.emote").to_owned();
+            extras.elytra_swap_key = self.keys.get("key.starling.elytra_swap").to_owned();
+            extras.elytra_equip_key = self.keys.get("key.starling.elytra_equip").to_owned();
             extras.save(dir);
             horizon_hooks::settings::engine::save_own(dir, &[crate::extras::FILE]);
             self.mods.save(&crate::logging::shared_dir(dir));
@@ -1139,6 +1150,28 @@ mod tests {
         let mut s = Settings::default();
         s.keys.set("key.emote", "key.keyboard.g");
         assert!(!s.serialize().contains("emote"));
+    }
+
+    #[test]
+    fn elytra_bindings_are_saved_with_the_horizon_keys() {
+        let dir = scratch("elytra-keys");
+        let options = dir.join("options.txt");
+        let mut settings = Settings::default();
+        let mappings = [
+            ("key.starling.elytra_swap", "key.keyboard.g"),
+            ("key.starling.elytra_equip", "key.keyboard.r"),
+        ];
+        for (name, binding) in mappings {
+            assert_eq!(settings.keys.get(name), "key.keyboard.unknown");
+            settings.keys.set(name, binding);
+        }
+        settings.save(&options);
+        assert!(!fs::read_to_string(&options).unwrap().contains("elytra"));
+        let saved = Settings::load(&options).with_option("fov", "90").unwrap();
+        for (name, binding) in mappings {
+            assert_eq!(saved.keys.get(name), binding);
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

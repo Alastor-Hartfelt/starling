@@ -167,6 +167,16 @@ impl Game<'_> {
         pressed: bool,
         repeat: bool,
     ) -> Result<()> {
+        if pressed
+            && !repeat
+            && let Some(binding) = horizon_client::keybinds::key_name(key)
+        {
+            let equip = binding == self.settings.keys.get("key.starling.elytra_equip");
+            let swap = binding == self.settings.keys.get("key.starling.elytra_swap");
+            if equip || swap {
+                self.swap_elytra(equip);
+            }
+        }
         for mapped in self.settings.keys.translate_all(key) {
             match mapped {
                 Ok(k) => {
@@ -198,6 +208,51 @@ impl Game<'_> {
         }
         Ok(())
     }
+    pub(super) fn swap_elytra(&mut self, equip_only: bool) {
+        const ELYTRA: &str = "minecraft:elytra";
+        const CHEST: usize = 501;
+
+        if !gameplay_has_keyboard(
+            self.screen,
+            self.title.is_some(),
+            self.screen_over_playing(),
+        ) || self.player.is_none()
+            || self.spectator()
+            || self.carried.is_some()
+        {
+            return;
+        }
+        let equipped = self.slot_view(CHEST);
+        let wearing_elytra = equipped
+            .as_ref()
+            .is_some_and(|stack| &*stack.item == ELYTRA);
+        if equip_only && wearing_elytra {
+            return;
+        }
+
+        let catalog = world_items!(self);
+        let best = self
+            .inventory
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, stack)| {
+                let stack = stack.as_ref()?;
+                let info = catalog.get(&stack.item);
+                let remaining = stack.max_damage(info) - stack.effective_damage(info);
+                let eligible = if wearing_elytra {
+                    stack.item.starts_with("minecraft:") && stack.item.ends_with("_chestplate")
+                } else {
+                    &*stack.item == ELYTRA && remaining > 1
+                };
+                (eligible && stack.count == 1).then_some((remaining, std::cmp::Reverse(slot)))
+            })
+            .max();
+
+        if let Some((_, std::cmp::Reverse(slot))) = best {
+            self.swap_inventory_chest(slot, CHEST);
+        }
+    }
+
     /// A key event after rebinding, as the default key of its mapping (the
     /// keyboard and controllers both end here). `raw` is the physical key
     /// the event started from (`key` where the caller started from no window

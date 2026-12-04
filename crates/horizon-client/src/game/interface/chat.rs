@@ -196,6 +196,9 @@ impl Game<'_> {
         // Starling: and the names the old hook gives, for the mods made for it
         // (native_compat.rs).
         let mut names = vec!["studio"];
+        if self.integrated.is_some() || self.remote.is_none() {
+            names.push("flyspeed");
+        }
         self.native_commands(&mut names);
         with_studio_commands(&with_native_commands(&tree_with_mods, &names)).with_profiler()
     }
@@ -1382,6 +1385,12 @@ impl Game<'_> {
             self.profiler_chat(args);
             return;
         }
+        if (self.integrated.is_some() || self.remote.is_none())
+            && let Some(command) = message.strip_prefix('/')
+            && self.local_flight_speed_command(command)
+        {
+            return;
+        }
         // On a server (single player's own included) the server runs it,
         // unless a client mod owns the command.
         if self.remote.is_some() {
@@ -1417,6 +1426,34 @@ impl Game<'_> {
             );
         }
     }
+    /// Fly Speed changes creative flight for the owner of a local world.
+    fn local_flight_speed_command(&mut self, command: &str) -> bool {
+        let mut words = command.split_whitespace();
+        if words.next() != Some("flyspeed") {
+            return false;
+        }
+        let multiplier = words
+            .next()
+            .and_then(|value| value.parse::<f32>().ok())
+            .filter(|value| *value > 0.0 && *value <= 500.0);
+        let message = match (multiplier, words.next(), self.player.as_mut()) {
+            (Some(multiplier), None, Some(player)) if self.creative && player.may_fly => {
+                player.flying_speed = 0.05 * multiplier;
+                if let Some(abilities) = self.acting_abilities.as_mut() {
+                    abilities.flying_speed = player.flying_speed;
+                }
+                Text::translate(
+                    "starling.flyspeed.changed",
+                    &[Text::literal(multiplier.to_string())],
+                )
+            }
+            (Some(_), None, _) => Text::translate("starling.flyspeed.creative_only", &[]),
+            _ => Text::translate("starling.flyspeed.usage", &[]),
+        };
+        self.chat_line(message);
+        true
+    }
+
     /// The pointer where the chat lays its parts out: over the on-screen keyboard the chat is
     /// drawn higher (`lift_over_keyboard`), so the point under a finger is that much lower in it.
     fn chat_pointer(&self) -> (f32, f32) {
