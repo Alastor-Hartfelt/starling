@@ -45,9 +45,9 @@ impl CustomButton {
                     | "mouse.look"
                     | "mouse.keyboard"
             )
-            || token
-                .strip_prefix("action:")
-                .is_some_and(|name| crate::keybinds::MAPPINGS.iter().any(|m| m.0 == name))
+            || token.strip_prefix("action:").is_some_and(|name| {
+                is_elytra_action(name) || crate::keybinds::MAPPINGS.iter().any(|m| m.0 == name)
+            })
     }
     pub fn is_keyboard_binding(token: &str) -> bool {
         !token.is_empty()
@@ -186,6 +186,13 @@ pub fn friendly_token_name(token: &str) -> String {
     }
 }
 
+fn is_elytra_action(name: &str) -> bool {
+    matches!(
+        name,
+        "key.starling.elytra_swap" | "key.starling.elytra_equip"
+    )
+}
+
 pub fn choices(raw_keys: bool) -> Vec<(String, String)> {
     if raw_keys {
         crate::keybinds::keyboard_keys()
@@ -193,13 +200,14 @@ pub fn choices(raw_keys: bool) -> Vec<(String, String)> {
             .map(|name| ((*name).into(), friendly_token_name(name)))
             .collect()
     } else {
-        crate::keybinds::MAPPINGS
-            .iter()
-            .filter(|m| m.1 != "key.keyboard.unknown")
-            .map(|(name, _, _)| {
-                let tok = format!("action:{name}");
-                let lbl = friendly_token_name(&tok);
-                (tok, lbl)
+        crate::keybinds::all_mappings()
+            .filter(|m| m.1 != "key.keyboard.unknown" || is_elytra_action(m.0))
+            .filter_map(|(name, _, _)| {
+                let token = format!("action:{name}");
+                CustomButton::valid_token(&token).then(|| {
+                    let label = friendly_token_name(&token);
+                    (token, label)
+                })
             })
             .collect()
     }
@@ -552,6 +560,18 @@ impl TouchControls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn elytra_actions_are_available_without_keyboard_bindings() {
+        let available = choices(false);
+        for token in [
+            "action:key.starling.elytra_swap",
+            "action:key.starling.elytra_equip",
+        ] {
+            assert!(CustomButton::valid_token(token));
+            assert!(available.iter().any(|(name, _)| name == token));
+        }
+    }
+
     #[test]
     fn inventory_modifier_and_mouse_hold_independently_and_cancel_cleanly() {
         let mut t = TouchControls::default();
