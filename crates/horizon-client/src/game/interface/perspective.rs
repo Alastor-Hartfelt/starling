@@ -1285,6 +1285,7 @@ impl Game<'_> {
             [rect.u0, rect.v0, rect.u1, rect.v1],
             light,
             data,
+            self.settings.extras.animated_capes,
             out,
         );
     }

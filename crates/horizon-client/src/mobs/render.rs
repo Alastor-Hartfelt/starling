@@ -1649,6 +1649,7 @@ pub fn cape(
     uv: [f32; 4],
     light: u32,
     data: &MobData,
+    animated: bool,
     out: &mut Vec<Vertex>,
 ) {
     let Some(model) = m.kind.layer("player#cape") else {
@@ -1676,9 +1677,79 @@ pub fn cape(
     let now = glam::Quat::from_euler(glam::EulerRot::ZYX, pose[5], pose[4], pose[3]);
     let (z, y, x) = (now * by).to_euler(glam::EulerRot::ZYX);
     (pose[3], pose[4], pose[5]) = (x, y, z);
+    if animated
+        && let Some(cape) = find_part(model, "cape")
+        && let Some(transform) = part_matrix(model, base, &poses, "cape", 0.0)
+    {
+        let phase = (m.age % 1024) as f32 * (std::f32::consts::TAU / 32.0)
+            + alpha * (std::f32::consts::TAU / 32.0);
+        let bend = 0.025 + (lean / 150.0) * 0.19;
+        draw_bending_cape(cape, transform, uv, light, bend, phase, out);
+        return;
+    }
     // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.
     draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);
 }
+/// Cut the vertical faces into strips so the hem can trail while the shoulders stay pinned.
+fn draw_bending_cape(
+    cape: &Part,
+    transform: glam::Mat4,
+    uv: [f32; 4],
+    light: u32,
+    bend: f32,
+    phase: f32,
+    out: &mut Vec<Vertex>,
+) {
+    let normals = ModelNormals::new(transform);
+    let interpolate = |from: [f32; 5], to: [f32; 5], t: f32| -> [f32; 5] {
+        std::array::from_fn(|i| from[i] + (to[i] - from[i]) * t)
+    };
+    for face in &cape.polygons {
+        let mut corners = face.vertices;
+        if corners[0][1] != corners[1][1] {
+            corners.rotate_left(1);
+        }
+        let [a, b, c, d] = corners;
+        let strips = if a[1] == d[1] { 1 } else { 6 };
+        let w = face.vertex_normal(normals)[3];
+        for strip in 0..strips {
+            let top = strip as f32 / strips as f32;
+            let bottom = (strip + 1) as f32 / strips as f32;
+            for v in [
+                interpolate(a, d, top),
+                interpolate(b, c, top),
+                interpolate(b, c, bottom),
+                interpolate(a, d, bottom),
+            ] {
+                let mut point = glam::Vec3::new(v[0], v[1], v[2]) / 16.0;
+                let y = point.y.clamp(0.0, 1.0);
+                let (sin, cos) = (phase - 7.0 * y).sin_cos();
+                let wave = 0.65 + 0.35 * sin;
+                point.z += bend * y * y * wave;
+                let slope = bend * (2.0 * y * wave - 2.45 * y * y * cos);
+                let mut normal = glam::Vec3::from_array(face.normal);
+                normal.y -= slope * normal.z;
+                let n = (normals.matrix * normal)
+                    .normalize_or_zero()
+                    .to_array()
+                    .map(|v| (v.clamp(-1.0, 1.0) * 127.0) as i8);
+                out.push(Vertex {
+                    pos: transform.transform_point3(point).to_array(),
+                    uv: [
+                        uv[0] + (uv[2] - uv[0]) * v[3],
+                        uv[1] + (uv[3] - uv[1]) * v[4],
+                    ],
+                    layer: 0,
+                    color: 0xFFFF_FFFF,
+                    light,
+                    normal: [n[0], n[1], n[2], w],
+                    glint_uv: [0.0; 2],
+                });
+            }
+        }
+    }
+}
+
 /// `Deadmau5EarsLayer.submit` with `PlayerEarsModel`: the player model's
 /// head carrying two 6x6x1 ears (the model's other cubes are cleared),
 /// drawn with the player's skin as `RenderTypes.entitySolid`. The caller has

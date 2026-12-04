@@ -134,6 +134,7 @@ pub struct Extras {
     /// painted texel of a player's outer layer drawn as a slab
     /// (`horizon_client::mobs::skin_layers`).
     pub three_d_skin_layers: bool,
+    pub animated_capes: bool,
     /// The PvP & HUD page's options (`pvp`).
     pub pvp: crate::pvp::Pvp,
 }
@@ -190,6 +191,7 @@ impl Default for Extras {
             music_off: Vec::new(),
             music_page: false,
             three_d_skin_layers: false,
+            animated_capes: false,
             pvp: Default::default(),
         }
     }
@@ -303,6 +305,7 @@ impl Extras {
                 }
                 "musicPage" => e.music_page = flag(e.music_page),
                 SKIN_LAYERS_KEY => e.three_d_skin_layers = flag(e.three_d_skin_layers),
+                "animatedCapes" => e.animated_capes = flag(e.animated_capes),
                 key => {
                     e.pvp.parse_line(key, value);
                 }
@@ -369,6 +372,10 @@ impl Extras {
         text.push_str(&format!(
             "elytraSwapKey:{}\nelytraEquipKey:{}\n",
             self.elytra_swap_key, self.elytra_equip_key
+        ));
+        text.push_str(&format!(
+            "animatedCapes:{}\n",
+            bool_text(self.animated_capes)
         ));
         self.pvp.serialize(&mut text);
         text

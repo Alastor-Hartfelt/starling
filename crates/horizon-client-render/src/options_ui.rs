@@ -421,6 +421,7 @@ impl Opt {
                 "options.modelPart.hat",
             ][i],
             Opt::SkinLayers3d => "horizon.options.three_d_skin_layers",
+            Opt::AnimatedCapes => "starling.options.animated_capes",
             Opt::MainHand => "options.mainHand",
             Opt::AllowServerListing => "options.allowServerListing",
             Opt::RealmsNotifications => "options.realmsNotifications.button",
@@ -1064,6 +1065,11 @@ impl Opt {
             } else {
                 "options.off"
             }),
+            Opt::AnimatedCapes => tr(if s.extras.animated_capes {
+                "options.on"
+            } else {
+                "options.off"
+            }),
             Opt::ToggleAttack => tr(if s.toggle_attack {
                 "options.key.toggle"
             } else {
@@ -1434,6 +1440,7 @@ impl Opt {
             Opt::ToggleCrouch => s.toggle_crouch = !s.toggle_crouch,
             Opt::ToggleSprint => s.toggle_sprint = !s.toggle_sprint,
             Opt::SkinLayers3d => s.extras.three_d_skin_layers = !s.extras.three_d_skin_layers,
+            Opt::AnimatedCapes => s.extras.animated_capes = !s.extras.animated_capes,
             Opt::ToggleAttack => s.toggle_attack = !s.toggle_attack,
             Opt::ToggleUse => s.toggle_use = !s.toggle_use,
             Opt::AutoJump => s.auto_jump = !s.auto_jump,
@@ -4503,6 +4510,7 @@ impl OptionsUi {
                 let mut opts: Vec<Opt> = (0..MODEL_PART_KEYS.len()).map(Opt::ModelPart).collect();
                 // Horizon's own: the outer layer as real pixels, not one box.
                 opts.push(Opt::SkinLayers3d);
+                opts.push(Opt::AnimatedCapes);
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
                 if !self.skin_page {

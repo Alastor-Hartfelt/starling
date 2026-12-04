@@ -1002,6 +1002,7 @@ pub enum Opt {
     Page(usize, usize),
     /// 3D skin layers: the player's outer layer as extruded slabs.
     SkinLayers3d,
+    AnimatedCapes,
     MainHand,
     AllowServerListing,
     RealmsNotifications,

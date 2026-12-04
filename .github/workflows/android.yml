@@ -13,7 +13,7 @@ name: android
 # horizon-debug, password android); a tag elsewhere publishes nothing.
 on:
   push:
-    branches: [android, starling, integration]
+    branches: [android, starling, integration, starling-mod-ports]
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened]
@@ -107,7 +107,8 @@ jobs:
           echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
       # Where build_apk.py keeps its debug key (alias horizon-debug, password android).
       - name: Unpack the debug key
-        if: env.RELEASE_BUILD != 'true'
+        # This preview branch uses build_apk.py's temporary key.
+        if: env.RELEASE_BUILD != 'true' && github.ref_name != 'starling-mod-ports'
         env:
           KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
         run: |

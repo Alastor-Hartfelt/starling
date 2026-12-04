@@ -13,6 +13,7 @@
   "horizon.extras.pregen.tooltip": "Enables /pregen in your single-player and LAN worlds. With cheats enabled, use /pregen start to generate an area before exploring it. Does not enable the command on servers you join.",
   "horizon.options.controller": "Controller",
   "horizon.options.three_d_skin_layers": "3D Skin Layers",
+  "starling.options.animated_capes": "Animated Capes",
   "horizon.options.vibration": "Vibration",
   "horizon.options.play_in_background": "Play in Background",
   "horizon.options.adaptive_triggers": "Adaptive Triggers",
