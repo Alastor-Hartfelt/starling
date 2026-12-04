@@ -7714,7 +7714,63 @@ impl Game<'_> {
         }
     }
     /// Apply a physical key to every mapping bound to it.
+    pub(super) fn swap_elytra(&mut self, equip_only: bool) {
+        const ELYTRA: &str = "minecraft:elytra";
+        const CHEST: usize = 501;
+
+        if !gameplay_has_keyboard(
+            self.screen,
+            self.title.is_some(),
+            self.screen_over_playing(),
+        ) || self.player.is_none()
+            || self.mode == horizon_client::command::args::GameMode::Spectator
+            || self.carried.is_some()
+        {
+            return;
+        }
+        let equipped = self.slot_view(CHEST);
+        let wearing_elytra = equipped
+            .as_ref()
+            .is_some_and(|stack| &*stack.item == ELYTRA);
+        if equip_only && wearing_elytra {
+            return;
+        }
+
+        let catalog = world_items!(self);
+        let best = self
+            .inventory
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, stack)| {
+                let stack = stack.as_ref()?;
+                let info = catalog.get(&stack.item);
+                let remaining = info
+                    .map_or(0, |item| item.max_damage)
+                    .saturating_sub(stack.damage);
+                let eligible = if wearing_elytra {
+                    stack.item.starts_with("minecraft:") && stack.item.ends_with("_chestplate")
+                } else {
+                    &*stack.item == ELYTRA && remaining > 1
+                };
+                (eligible && stack.count == 1).then_some((remaining, std::cmp::Reverse(slot)))
+            })
+            .max();
+
+        if let Some((_, std::cmp::Reverse(slot))) = best {
+            self.swap_inventory_chest(slot, CHEST);
+        }
+    }
+
     fn mapped_key_event(&mut self, key: KeyCode, pressed: bool, repeat: bool) -> Result<()> {
+        if pressed
+            && !repeat
+            && let Some(binding) = horizon_client::keybinds::key_name(key)
+        {
+            let equip = binding == self.settings.keys.get("key.starling.elytra_equip");
+            if equip || binding == self.settings.keys.get("key.starling.elytra_swap") {
+                self.swap_elytra(equip);
+            }
+        }
         for mapped in self.settings.keys.translate_all(key) {
             match mapped {
                 Ok(k) => {

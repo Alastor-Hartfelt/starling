@@ -146,6 +146,8 @@ pub struct Extras {
     /// built-in track and leaving the off ones out (`musicPage`, off by
     /// default: vanilla plays exactly as before).
     pub music_page: bool,
+    pub animated_capes: bool,
+    pub feminine_body_shape: bool,
     /// Cosmetics (`horizon_cosmetics`, off unless enabled): the player's own, and the other
     /// players' (`cosmeticsMine`, `cosmeticsOthers`; both on by default).
     pub cosmetics_mine: bool,
@@ -195,6 +197,8 @@ impl Default for Extras {
             wheel_cycles_settings: true,
             music_off: Vec::new(),
             music_page: false,
+            animated_capes: false,
+            feminine_body_shape: false,
             cosmetics_mine: true,
             cosmetics_others: true,
         }
@@ -222,6 +226,8 @@ impl Extras {
                 _ => d,
             };
             match key.trim() {
+                "animatedCapes" => e.animated_capes = flag(e.animated_capes),
+                "feminineBodyShape" => e.feminine_body_shape = flag(e.feminine_body_shape),
                 "fullbright" => e.fullbright = flag(e.fullbright),
                 "dynamicLights" => e.dynamic_lights = flag(e.dynamic_lights),
                 "zoom" => e.zoom = flag(e.zoom),
@@ -349,6 +355,10 @@ impl Extras {
             bool_text(self.music_page),
             bool_text(self.cosmetics_mine),
             bool_text(self.cosmetics_others),
+        ) + &format!(
+            "animatedCapes:{}\nfeminineBodyShape:{}\n",
+            bool_text(self.animated_capes),
+            bool_text(self.feminine_body_shape)
         )
     }
     /// Binds the extra key `name` (`SORT_KEY`); false for

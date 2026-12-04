@@ -62,6 +62,9 @@ impl Game<'_> {
         base: Option<&horizon_client::command::Dispatcher>,
     ) -> horizon_client::command::Dispatcher {
         let mut names = Vec::new();
+        if self.integrated.is_some() || self.remote.is_none() {
+            names.push("flyspeed");
+        }
         self.native_commands(&mut names);
         // The window answers this one itself, as it does a client mod's.
         names.push(horizon_client::ram_limit::COMMAND);
@@ -979,6 +982,31 @@ impl Game<'_> {
             screen.type_text(&m, &c, text);
         }
     }
+    /// Fly Speed changes creative flight for the owner of a local world.
+    fn local_flight_speed_command(&mut self, command: &str) -> bool {
+        let mut words = command.split_whitespace();
+        if words.next() != Some("flyspeed") {
+            return false;
+        }
+        let multiplier = words
+            .next()
+            .and_then(|value| value.parse::<f32>().ok())
+            .filter(|value| *value > 0.0 && *value <= 500.0);
+        let message = match (multiplier, words.next(), self.player.as_mut()) {
+            (Some(multiplier), None, Some(player)) if self.creative && player.may_fly => {
+                player.flying_speed = 0.05 * multiplier;
+                Text::translate(
+                    "starling.flyspeed.changed",
+                    &[Text::literal(multiplier.to_string())],
+                )
+            }
+            (Some(_), None, _) => Text::translate("starling.flyspeed.creative_only", &[]),
+            _ => Text::translate("starling.flyspeed.usage", &[]),
+        };
+        self.local_chat_line(message, Some(SYSTEM_INDICATOR), ChatSource::Server);
+        true
+    }
+
     /// ChatScreen.handleChatInput: the message comes in normalized
     /// (`normalizeChatMessage`: trimmed, whitespace runs collapsed, cut to the
     /// 256 UTF-16 units the packet holds), into history, then as a command or
@@ -990,6 +1018,12 @@ impl Game<'_> {
             return;
         }
         self.ui.chat.add_recent(&message);
+        if (self.integrated.is_some() || self.remote.is_none())
+            && let Some(command) = message.strip_prefix('/')
+            && self.local_flight_speed_command(command)
+        {
+            return;
+        }
         // On a server (single player's own included) the server runs it,
         // unless a client mod owns the command.
         if self.remote.is_some() {

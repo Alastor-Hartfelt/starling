@@ -359,6 +359,8 @@ impl Opt {
                 "options.modelPart.right_pants_leg",
                 "options.modelPart.hat",
             ][i],
+            Opt::AnimatedCapes => "starling.options.animated_capes",
+            Opt::FeminineBodyShape => "starling.options.feminine_body_shape",
             Opt::MainHand => "options.mainHand",
             Opt::AllowServerListing => "options.allowServerListing",
             Opt::RealmsNotifications => "options.realmsNotifications.button",
@@ -871,6 +873,8 @@ impl Opt {
             | Opt::RealmsNotifications
             | Opt::InGameNotification
             | Opt::DirectionalAudio => on_off(s.file.bool(self.file_key().unwrap())),
+            Opt::AnimatedCapes => on_off(s.extras.animated_capes),
+            Opt::FeminineBodyShape => on_off(s.extras.feminine_body_shape),
             Opt::MainHand => tr(if s.main_hand_left {
                 "options.mainHand.left"
             } else {
@@ -1325,6 +1329,8 @@ impl Opt {
                 s.file
                     .set("musicFrequency", crate::options_file::V::Int(i32::from(n)));
             }
+            Opt::AnimatedCapes => s.extras.animated_capes = !s.extras.animated_capes,
+            Opt::FeminineBodyShape => s.extras.feminine_body_shape = !s.extras.feminine_body_shape,
             Opt::MainHand => s.main_hand_left = !s.main_hand_left,
             Opt::SharePresence => {
                 let n = next(s.file.int("sharePresence").clamp(0, 2) as u8, 3);
@@ -3534,6 +3540,8 @@ impl OptionsUi {
                 // SkinCustomizationScreen: the seven layers, then Main Hand; in the game's own
                 // options, the player's name and skin before them.
                 let mut opts: Vec<Opt> = (0..MODEL_PART_KEYS.len()).map(Opt::ModelPart).collect();
+                opts.push(Opt::AnimatedCapes);
+                opts.push(Opt::FeminineBodyShape);
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
                 if !self.skin_page {
@@ -4285,9 +4293,16 @@ impl OptionsUi {
             }
             Page::CustomDraw(id) => vec![Row::Canvas(id)],
             Page::CustomPick(id, CustomPick::Control) => {
-                let mut mappings: Vec<(&'static str, &'static str)> =
-                    MAPPINGS.iter().map(|(n, _, c)| (*n, *c)).collect();
-                mappings.retain(|(name, _)| keybinds::key_code(s.keys.get(name)).is_some());
+                let mut mappings: Vec<(&'static str, &'static str)> = keybinds::MAPPINGS
+                    .iter()
+                    .map(|(n, _, c)| (*n, *c))
+                    .collect();
+                mappings.retain(|(name, _)| {
+                    matches!(
+                        *name,
+                        "key.starling.elytra_swap" | "key.starling.elytra_equip"
+                    ) || keybinds::key_code(s.keys.get(name)).is_some()
+                });
                 mappings.sort_by(|a, b| {
                     let ca = CATEGORIES.iter().position(|c| *c == a.1).unwrap_or(99);
                     let cb = CATEGORIES.iter().position(|c| *c == b.1).unwrap_or(99);

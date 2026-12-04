@@ -9927,6 +9927,40 @@ impl Game<'_> {
         });
         self.send_clicks(container, sent);
     }
+    /// Exchange a player's chest equipment through ordinary inventory clicks. Commit the
+    /// prediction only if all clicks together produce the requested swap with an empty cursor.
+    pub(super) fn swap_inventory_chest(&mut self, inventory: usize, chest: usize) {
+        let (container, name) = self.remote_menu();
+        if container != 0 || name != "inventory" || self.craft_size != 2 {
+            return;
+        }
+        let mut sent = Vec::new();
+        self.menu_session(|menu, env, to_menu| {
+            let source = to_menu(inventory)?;
+            let target = to_menu(chest)?;
+            let incoming = menu.slot(source)?.clone();
+            let outgoing = menu.slot(target).cloned();
+            let clicks = [
+                (source as i16, 0, Input::Pickup),
+                (target as i16, 0, Input::Pickup),
+                (source as i16, 0, Input::Pickup),
+            ];
+            let count = if outgoing.is_some() { 3 } else { 2 };
+            let (predicted, dropped) = predict_clicks(menu, env, &clicks[..count])?;
+            if dropped
+                || menu.carried.is_some()
+                || menu.slot(target) != Some(&incoming)
+                || menu.slot(source) != outgoing.as_ref()
+            {
+                return Some(false);
+            }
+            sent = predicted;
+            Some(true)
+        });
+        if !sent.is_empty() && self.remote.is_some() {
+            self.send_clicks(container, sent);
+        }
+    }
     fn send_clicks(&mut self, container: i32, clicks: Vec<Predicted>) {
         // A result the engine claims to have changed is the one the server
         // agrees to (`click_agreed`), so it sends none: keep it. A result the

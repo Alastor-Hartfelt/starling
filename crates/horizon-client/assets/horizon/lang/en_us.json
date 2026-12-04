@@ -1,4 +1,11 @@
 {
+  "starling.options.animated_capes": "Animated Capes",
+  "starling.options.feminine_body_shape": "Feminine Body Shape",
+  "key.starling.elytra_swap": "Swap Elytra / Chestplate",
+  "key.starling.elytra_equip": "Equip Elytra",
+  "starling.flyspeed.changed": "Creative flight speed set to %sx",
+  "starling.flyspeed.creative_only": "Creative flight must be available to change its speed.",
+  "starling.flyspeed.usage": "Use /flyspeed <multiplier> with a number above 0 and up to 500. Use 1 for normal speed.",
   "horizon.options.controller": "Controller",
   "horizon.options.vibration": "Vibration",
   "horizon.options.adaptive_triggers": "Adaptive Triggers",

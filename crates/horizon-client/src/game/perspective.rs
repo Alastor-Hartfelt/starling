@@ -458,6 +458,7 @@ impl Game<'_> {
         };
         m.extra.ints[1] = bed;
         m.extra.model_scale = scale;
+        m.extra.feminine_body_shape = self.settings.extras.feminine_body_shape;
         // The crouch flag is still last tick's here.
         let (from, at) =
             player_model_positions(previous_position, position, m.extra.crouching, crouching);
@@ -790,6 +791,7 @@ impl Game<'_> {
         // `extractEntityInInventory` divides the size by the entity's scale: the
         // preview is the same size whatever the player's scale.
         m.extra.model_scale = 0.0;
+        m.extra.feminine_body_shape = self.settings.extras.feminine_body_shape;
         // The render state: still, facing out, the head toward the cursor.
         m.previous = m.position;
         m.body_yaw = 180.0 + x_angle * 20.0 + spin;
@@ -1072,6 +1074,7 @@ impl Game<'_> {
             [rect.u0, rect.v0, rect.u1, rect.v1],
             light,
             self.res.mob_data(),
+            self.settings.extras.animated_capes,
             out,
         );
     }

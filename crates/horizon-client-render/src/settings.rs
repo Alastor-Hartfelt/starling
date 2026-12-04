@@ -910,6 +910,8 @@ pub enum Opt {
     PadKeyboard,
     /// `options.modelPart.*`: one skin layer (index into `options_file::MODEL_PARTS`).
     ModelPart(usize),
+    AnimatedCapes,
+    FeminineBodyShape,
     MainHand,
     AllowServerListing,
     RealmsNotifications,

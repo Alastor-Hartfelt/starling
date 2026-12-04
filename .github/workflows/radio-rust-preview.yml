@@ -2,7 +2,7 @@ name: Radio Client Rust previews
 
 on:
   push:
-    branches: [radio-client-rust]
+    branches: [radio-client-rust, radio-1.21.11-mod-ports]
     paths:
       - '.github/workflows/radio-rust-preview.yml'
       - 'Cargo.*'
@@ -52,7 +52,7 @@ jobs:
       group: radio-rust-preview-android-arm64-${{ github.ref }}
       cancel-in-progress: false
     name: Android ARM64 engine preview
-    if: github.ref == 'refs/heads/radio-client-rust'
+    if: github.ref == 'refs/heads/radio-client-rust' || github.ref == 'refs/heads/radio-1.21.11-mod-ports'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

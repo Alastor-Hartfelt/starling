@@ -1860,6 +1860,17 @@ impl Game<'_> {
         use horizon_client::settings::CustomAction;
         let key = match action {
             CustomAction::Send(_) => return,
+            CustomAction::Key(name)
+                if matches!(
+                    name.as_str(),
+                    "key.starling.elytra_swap" | "key.starling.elytra_equip"
+                ) =>
+            {
+                if pressed {
+                    self.swap_elytra(name == "key.starling.elytra_equip");
+                }
+                return;
+            }
             CustomAction::Key(name) => {
                 horizon_client::keybinds::key_code(self.settings.keys.get(name))
             }

@@ -745,6 +745,15 @@ impl Game<'_> {
             }
         }
         if let Some(mapping) = name.strip_prefix("action:") {
+            if matches!(
+                mapping,
+                "key.starling.elytra_swap" | "key.starling.elytra_equip"
+            ) {
+                if down {
+                    self.swap_elytra(mapping == "key.starling.elytra_equip");
+                }
+                return;
+            }
             if mapping == "key.sneak" || mapping == "key.sprint" {
                 let slot = usize::from(mapping == "key.sprint");
                 let key = [KeyCode::ShiftLeft, KeyCode::ControlLeft][slot];

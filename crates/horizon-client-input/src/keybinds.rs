@@ -7,6 +7,16 @@ use winit::{event::MouseButton, keyboard::KeyCode};
 
 /// (name, default key, category) in Options.keyMappings order.
 pub const MAPPINGS: &[(&str, &str, &str)] = &[
+    (
+        "key.starling.elytra_swap",
+        "key.keyboard.unknown",
+        "inventory",
+    ),
+    (
+        "key.starling.elytra_equip",
+        "key.keyboard.unknown",
+        "inventory",
+    ),
     ("key.attack", "key.mouse.left", "gameplay"),
     ("key.use", "key.mouse.right", "gameplay"),
     ("key.forward", "key.keyboard.w", "movement"),
