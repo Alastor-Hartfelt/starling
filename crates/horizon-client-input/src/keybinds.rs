@@ -12,11 +12,7 @@ pub const MAPPINGS: &[(&str, &str, &str)] = &[
         "key.keyboard.unknown",
         "inventory",
     ),
-    (
-        "key.starling.elytra_equip",
-        "key.keyboard.r",
-        "inventory",
-    ),
+    ("key.starling.elytra_equip", "key.keyboard.r", "inventory"),
     ("key.starling.zoom", "key.keyboard.z", "gameplay"),
     ("key.attack", "key.mouse.left", "gameplay"),
     ("key.use", "key.mouse.right", "gameplay"),
@@ -597,9 +593,12 @@ mod tests {
         assert_eq!(k.translate(KeyCode::KeyW), Some(Ok(KeyCode::KeyE)));
         // E's default meaning moved and nothing else uses it.
         assert_eq!(k.translate(KeyCode::KeyE), None);
-        // Attack on a key.
+        // Rebinding attack to the Elytra key keeps both actions available.
         k.set("key.attack", "key.keyboard.r");
-        assert_eq!(k.translate(KeyCode::KeyR), Some(Err(MouseButton::Left)));
+        assert_eq!(
+            k.translate_all(KeyCode::KeyR),
+            [Ok(KeyCode::KeyR), Err(MouseButton::Left)]
+        );
         assert_eq!(k.translate_mouse(MouseButton::Left), None);
         assert_eq!(k.translate(KeyCode::Escape), Some(Ok(KeyCode::Escape)));
         assert!(k.conflicts("key.forward").is_empty());

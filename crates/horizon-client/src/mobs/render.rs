@@ -1537,12 +1537,8 @@ fn draw_shaped_torso_face(
         let contour = (1.0 - x * x - y * y).max(0.0);
         p[2] -= depth * contour * contour;
         let slope = 4.0 * depth * contour;
-        let normal = glam::Vec3::new(
-            slope * x * p[0].signum() / 1.875,
-            slope * y / 3.6,
-            -1.0,
-        )
-        .normalize();
+        let normal =
+            glam::Vec3::new(slope * x * p[0].signum() / 1.875, slope * y / 3.6, -1.0).normalize();
         (p, normal)
     };
     for row in 0..rows {
