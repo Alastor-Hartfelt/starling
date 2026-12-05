@@ -362,6 +362,7 @@ impl Opt {
             Opt::AnimatedCapes => "starling.options.animated_capes",
             Opt::FeminineBodyShape => "starling.options.feminine_body_shape",
             Opt::ChestSize => "starling.options.chest_size",
+            Opt::ChestSpacing => "starling.options.chest_spacing",
             Opt::TorsoClothMotion => "starling.options.torso_cloth_motion",
             Opt::MainHand => "options.mainHand",
             Opt::AllowServerListing => "options.allowServerListing",
@@ -411,6 +412,7 @@ impl Opt {
             }),
             Opt::Gamma => Kind::Slider(s.gamma),
             Opt::ChestSize => Kind::Slider(f32::from(s.extras.chest_size) / 100.0),
+            Opt::ChestSpacing => Kind::Slider(f32::from(s.extras.chest_spacing) / 100.0),
             Opt::MaxFps => unit(s.max_fps as f32, 10.0, 260.0),
             Opt::CloudRange => unit(s.cloud_range as f32, 2.0, 128.0),
             Opt::EntityDistance => unit(s.entity_distance, 0.5, 5.0),
@@ -746,6 +748,10 @@ impl Opt {
                 "options.percent_value",
                 &[tr(c), Text::literal(s.extras.chest_size.to_string())],
             ),
+            Opt::ChestSpacing => Text::translate(
+                "options.percent_value",
+                &[tr(c), Text::literal(s.extras.chest_spacing.to_string())],
+            ),
             Opt::Gamma => match (f64::from(s.gamma) * 100.0) as i32 {
                 0 => generic(c, tr("options.gamma.min")),
                 50 => generic(c, tr("options.gamma.default")),
@@ -1079,6 +1085,7 @@ impl Opt {
             Opt::Volume(i) => s.volumes[i] = v,
             Opt::Gamma => s.gamma = v,
             Opt::ChestSize => s.extras.chest_size = step(0.0, 100.0) as u8,
+            Opt::ChestSpacing => s.extras.chest_spacing = step(0.0, 100.0) as u8,
             Opt::MaxFps => s.max_fps = (step(1.0, 26.0) as u32) * 10,
             Opt::CloudRange => s.cloud_range = step(2.0, 128.0) as i32,
             Opt::EntityDistance => s.entity_distance = step(2.0, 20.0) / 4.0,
@@ -3554,6 +3561,7 @@ impl OptionsUi {
                 opts.push(Opt::FeminineBodyShape);
                 if s.extras.feminine_body_shape {
                     opts.push(Opt::ChestSize);
+                    opts.push(Opt::ChestSpacing);
                     opts.push(Opt::TorsoClothMotion);
                 }
                 opts.push(Opt::MainHand);

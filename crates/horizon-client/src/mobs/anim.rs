@@ -118,6 +118,7 @@ pub(crate) fn key(name: &str) -> u64 {
 #[derive(Clone, Default)]
 pub struct Poses {
     pub(super) chest_depth: f32,
+    pub(super) chest_spacing: u8,
     pub(super) torso_cloth_offset: f32,
     map: FxHashMap<u64, [f32; 9]>,
     dummy: [f32; 9],
@@ -192,6 +193,7 @@ impl Poses {
         self.map.clone_from(&other.map);
         self.dummy = other.dummy;
         self.chest_depth = other.chest_depth;
+        self.chest_spacing = other.chest_spacing;
         self.torso_cloth_offset = other.torso_cloth_offset;
         self.skipped.clone_from(&other.skipped);
         self.hidden.clone_from(&other.hidden);
@@ -210,6 +212,7 @@ impl Poses {
         self.map.clear();
         self.dummy = [0.0; 9];
         self.chest_depth = 0.0;
+        self.chest_spacing = 0;
         self.torso_cloth_offset = 0.0;
         self.skipped.clear();
         self.hidden.clear();

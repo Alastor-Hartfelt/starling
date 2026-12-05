@@ -1470,6 +1470,7 @@ fn draw_normals(
                 draw_shaped_torso_face(
                     poly.vertices,
                     poses.chest_depth,
+                    poses.chest_spacing,
                     poses.torso_cloth_offset,
                     |v, normal, out| emit(v, poly.pack_vertex_normal(normals, normal), out),
                     out,
@@ -1511,6 +1512,7 @@ impl TorsoCloth {
 fn draw_shaped_torso_face(
     [a, b, c, d]: [[f32; 5]; 4],
     depth: f32,
+    spacing: u8,
     cloth_offset: f32,
     emit: impl Fn([f32; 5], glam::Vec3, &mut Vec<Vertex>),
     out: &mut Vec<Vertex>,
@@ -1524,6 +1526,10 @@ fn draw_shaped_torso_face(
     };
     // Use an even grid so the center seam is sampled exactly.
     let (cols, rows) = (2 * subdivisions(a, b), subdivisions(a, d));
+    let spacing = f32::from(spacing.min(100)) / 100.0;
+    let center = 1.375 + 0.5 * spacing;
+    let inner_width = 1.95 - 0.075 * spacing;
+    let outer_width = 3.75 - center;
     let sample = |u: usize, v: usize| {
         let (u, v) = (u as f32 / cols as f32, v as f32 / rows as f32);
         let mut p = std::array::from_fn(|i| {
@@ -1531,11 +1537,15 @@ fn draw_shaped_torso_face(
             let bottom = d[i] + (c[i] - d[i]) * u;
             top + (bottom - top) * v
         });
-        // Overlap the inner slopes so the contours meet in a shallow center dip.
+        // Low spacing blends the inner slopes. Maximum spacing leaves the seam flat.
         let y = (p[1] - 4.2 - cloth_offset) / 3.6;
         let contour = |side: f32| {
-            let distance = side * p[0] - 1.375;
-            let width = if distance < 0.0 { 1.95 } else { 2.375 };
+            let distance = side * p[0] - center;
+            let width = if distance < 0.0 {
+                inner_width
+            } else {
+                outer_width
+            };
             let x = distance / width;
             let weight = (1.0 - x * x - y * y).max(0.0);
             (weight, side * x * weight / width)
@@ -2219,6 +2229,7 @@ fn render_visible(
     poses.reset(&model);
     if avatar(m) && custom_body.is_none() {
         poses.chest_depth = m.extra.chest_depth;
+        poses.chest_spacing = m.extra.chest_spacing;
         poses.torso_cloth_offset = m.extra.torso_cloth.sample(alpha);
     }
     anim::setup(m, &s, &mut poses, &data.animations);

@@ -149,6 +149,7 @@ pub struct Extras {
     pub animated_capes: bool,
     pub feminine_body_shape: bool,
     pub chest_size: u8,
+    pub chest_spacing: u8,
     pub torso_cloth_motion: bool,
     pub flight_speed_multiplier: f32,
     /// Cosmetics (`horizon_cosmetics`, off unless enabled): the player's own, and the other
@@ -208,6 +209,7 @@ impl Default for Extras {
             animated_capes: false,
             feminine_body_shape: false,
             chest_size: 60,
+            chest_spacing: 0,
             torso_cloth_motion: false,
             flight_speed_multiplier: 1.0,
             cosmetics_mine: true,
@@ -248,6 +250,11 @@ impl Extras {
                 "chestSize" => {
                     if let Ok(size) = value.parse::<u8>() {
                         e.chest_size = size.min(100);
+                    }
+                }
+                "chestSpacing" => {
+                    if let Ok(spacing) = value.parse::<u8>() {
+                        e.chest_spacing = spacing.min(100);
                     }
                 }
                 "fullbright" => e.fullbright = flag(e.fullbright),
@@ -378,10 +385,11 @@ impl Extras {
             bool_text(self.cosmetics_mine),
             bool_text(self.cosmetics_others),
         ) + &format!(
-            "animatedCapes:{}\nfeminineBodyShape:{}\nchestSize:{}\ntorsoClothMotion:{}\nflightSpeedMultiplier:{}\n",
+            "animatedCapes:{}\nfeminineBodyShape:{}\nchestSize:{}\nchestSpacing:{}\ntorsoClothMotion:{}\nflightSpeedMultiplier:{}\n",
             bool_text(self.animated_capes),
             bool_text(self.feminine_body_shape),
             self.chest_size,
+            self.chest_spacing,
             bool_text(self.torso_cloth_motion),
             self.flight_speed_multiplier
         )
@@ -854,16 +862,21 @@ mod tests {
     }
 
     #[test]
-    fn chest_size_preserves_existing_profiles_and_round_trips() {
+    fn chest_options_preserve_existing_profiles_and_round_trip() {
         let legacy = Extras::parse("feminineBodyShape:true");
         assert_eq!(legacy.chest_depth(), 1.5);
+        assert_eq!(legacy.chest_spacing, 0);
         assert!(!legacy.torso_cloth_motion);
 
-        let adjusted = Extras::parse("feminineBodyShape:true\nchestSize:45\ntorsoClothMotion:true");
+        let adjusted = Extras::parse(
+            "feminineBodyShape:true\nchestSize:45\nchestSpacing:42\ntorsoClothMotion:true",
+        );
         assert_eq!(adjusted.chest_size, 45);
+        assert_eq!(adjusted.chest_spacing, 42);
         assert!(adjusted.torso_cloth_motion);
         assert_eq!(Extras::parse(&adjusted.serialize()), adjusted);
         assert_eq!(Extras::parse("chestSize:255").chest_size, 100);
+        assert_eq!(Extras::parse("chestSpacing:255").chest_spacing, 100);
         assert_eq!(Extras::parse("chestSize:70").chest_depth(), 0.0);
     }
 

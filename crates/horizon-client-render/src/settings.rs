@@ -913,6 +913,7 @@ pub enum Opt {
     AnimatedCapes,
     FeminineBodyShape,
     ChestSize,
+    ChestSpacing,
     TorsoClothMotion,
     MainHand,
     AllowServerListing,

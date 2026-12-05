@@ -852,6 +852,7 @@ pub struct Extra {
     /// server the others' from their attribute updates; 0 is the default, 1.
     pub model_scale: f32,
     pub chest_depth: f32,
+    pub chest_spacing: u8,
     pub torso_cloth: crate::mobs::render::TorsoCloth,
     /// Players: crouching and riding (HumanoidModel's poses).
     pub crouching: bool,

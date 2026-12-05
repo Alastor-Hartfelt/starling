@@ -459,6 +459,7 @@ impl Game<'_> {
         m.extra.ints[1] = bed;
         m.extra.model_scale = scale;
         m.extra.chest_depth = self.settings.extras.chest_depth();
+        m.extra.chest_spacing = self.settings.extras.chest_spacing;
         if self.settings.extras.torso_cloth_motion && m.extra.chest_depth > 0.0 && !spectator {
             m.extra.torso_cloth.tick(velocity.y as f32);
         } else {
@@ -797,6 +798,7 @@ impl Game<'_> {
         // preview is the same size whatever the player's scale.
         m.extra.model_scale = 0.0;
         m.extra.chest_depth = self.settings.extras.chest_depth();
+        m.extra.chest_spacing = self.settings.extras.chest_spacing;
         m.extra.torso_cloth = Default::default();
         // The render state: still, facing out, the head toward the cursor.
         m.previous = m.position;
