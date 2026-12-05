@@ -62,9 +62,7 @@ impl Game<'_> {
         base: Option<&horizon_client::command::Dispatcher>,
     ) -> horizon_client::command::Dispatcher {
         let mut names = Vec::new();
-        if self.integrated.is_some() || self.remote.is_none() {
-            names.push("flyspeed");
-        }
+        names.push("flyspeed");
         self.native_commands(&mut names);
         // The window answers this one itself, as it does a client mod's.
         names.push(horizon_client::ram_limit::COMMAND);
@@ -982,7 +980,7 @@ impl Game<'_> {
             screen.type_text(&m, &c, text);
         }
     }
-    /// Fly Speed changes creative flight for the owner of a local world.
+    /// The client remembers a speed multiplier for regular ability flight.
     fn local_flight_speed_command(&mut self, command: &str) -> bool {
         let mut words = command.split_whitespace();
         if words.next() != Some("flyspeed") {
@@ -990,17 +988,16 @@ impl Game<'_> {
         }
         let multiplier = words
             .next()
-            .and_then(|value| value.parse::<f32>().ok())
-            .filter(|value| *value > 0.0 && *value <= 500.0);
-        let message = match (multiplier, words.next(), self.player.as_mut()) {
-            (Some(multiplier), None, Some(player)) if self.creative && player.may_fly => {
-                player.flying_speed = 0.05 * multiplier;
+            .and_then(horizon_client::extras::parse_flight_speed_multiplier);
+        let message = match (multiplier, words.next()) {
+            (Some(multiplier), None) => {
+                self.settings.extras.flight_speed_multiplier = multiplier;
+                self.settings.save(&Self::options_path());
                 Text::translate(
                     "starling.flyspeed.changed",
                     &[Text::literal(multiplier.to_string())],
                 )
             }
-            (Some(_), None, _) => Text::translate("starling.flyspeed.creative_only", &[]),
             _ => Text::translate("starling.flyspeed.usage", &[]),
         };
         self.local_chat_line(message, Some(SYSTEM_INDICATOR), ChatSource::Server);
@@ -1018,8 +1015,7 @@ impl Game<'_> {
             return;
         }
         self.ui.chat.add_recent(&message);
-        if (self.integrated.is_some() || self.remote.is_none())
-            && let Some(command) = message.strip_prefix('/')
+        if let Some(command) = message.strip_prefix('/')
             && self.local_flight_speed_command(command)
         {
             return;

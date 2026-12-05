@@ -315,6 +315,7 @@ pub struct PlayerMotion {
     pub flying: bool,
     /// Client-side `Abilities.flyingSpeed`, adjusted by the spectator scroll wheel.
     pub flying_speed: f32,
+    pub flight_speed_multiplier: f32,
     /// The jump key last tick (LocalPlayer.aiStep's wasJumping).
     pub was_jumping: bool,
     /// `LocalPlayer.autoJumpEnabled` (the Auto-Jump option) and
@@ -446,6 +447,14 @@ fn attribute_error(error: impl std::fmt::Debug) -> io::Error {
     io::Error::other(format!("movement attribute: {error:?}"))
 }
 impl PlayerMotion {
+    fn effective_flight_speed(&self) -> f32 {
+        if self.may_fly && self.flying && !self.fall_flying {
+            self.flying_speed * self.flight_speed_multiplier
+        } else {
+            self.flying_speed
+        }
+    }
+
     /// `ServerGamePacketListenerImpl.handleMovePlayer`: the movement the client
     /// sent is the server copy's own delta movement. A glide's wall hit reads it
     /// as the speed the glide had (`LivingEntity.handleFallFlyingCollisions`'s
@@ -563,6 +572,7 @@ impl PlayerMotion {
             spectator: false,
             flying: false,
             flying_speed: 0.05,
+            flight_speed_multiplier: 1.0,
             was_jumping: false,
             auto_jump_enabled: false,
             auto_jump_time: 0,
@@ -1202,7 +1212,8 @@ impl MotionWorld<'_, '_, '_> {
             // Vertical flight: jump up, shift down, three times the flying speed.
             let ya = i32::from(jumping) - i32::from(self.player.shift_key_down);
             if ya != 0 {
-                self.player.velocity.y += f64::from(ya as f32 * self.player.flying_speed * 3.0);
+                self.player.velocity.y +=
+                    f64::from(ya as f32 * self.player.effective_flight_speed() * 3.0);
             }
         }
         // LocalPlayer.aiStep: a player inside a block is nudged out of it.
@@ -2785,7 +2796,8 @@ impl LivingAirWorld for MotionWorld<'_, '_, '_> {
     fn flying_speed(&mut self) -> Result<f32> {
         if self.player.flying {
             // Player.getFlyingSpeed: abilities speed, doubled when sprinting.
-            return Ok(self.player.flying_speed * if self.player.sprinting { 2.0 } else { 1.0 });
+            return Ok(self.player.effective_flight_speed()
+                * if self.player.sprinting { 2.0 } else { 1.0 });
         }
         Ok(if self.player.sprinting {
             0.025999999

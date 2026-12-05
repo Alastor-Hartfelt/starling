@@ -1493,7 +1493,10 @@ impl Game<'_> {
         match packet {
             S::Interact(interact)
                 if remote.session.is_radio_12111()
-                    && self.armor_stands.iter().any(|stand| stand.id as i32 == interact.id) =>
+                    && self
+                        .armor_stands
+                        .iter()
+                        .any(|stand| stand.id as i32 == interact.id) =>
             {
                 remote.session.send_interact_at(interact);
             }
@@ -2615,7 +2618,8 @@ impl Game<'_> {
         // startWaitingForNewLevel: `LevelLoadTracker.startClientLoad` and the
         // `LevelLoadingScreen`.
         r.level_load_started_ms = client_millis();
-        r.level_load.start_client_load(r.level_load_started_ms, reason);
+        r.level_load
+            .start_client_load(r.level_load_started_ms, reason);
         // A replacement LocalPlayer has a fresh sendPosition baseline.
         r.position_sender = Default::default();
         r.predictions.clear();
@@ -4506,7 +4510,10 @@ impl Game<'_> {
                 // already started, and retain the spear hit feedback.
                 if p.event == 2 {
                     self.remote_kinetic_hit(p.id);
-                    if self.remote.as_ref().is_some_and(|r| r.session.is_radio_12111())
+                    if self
+                        .remote
+                        .as_ref()
+                        .is_some_and(|r| r.session.is_radio_12111())
                         && let Some(mob) = self.mob_index.get_mut(&mut self.mobs, p.id as u32)
                         && mob.hurt_time == 0
                     {
@@ -4677,13 +4684,16 @@ impl Game<'_> {
             // HUD draws and the health it may hold), reach, speed and so on.
             // Then the received health again, which the old maximum clamped.
             C::UpdateAttributes(mut p) => {
-                if self.remote.as_ref().is_some_and(|r| r.session.is_radio_12111()) {
+                if self
+                    .remote
+                    .as_ref()
+                    .is_some_and(|r| r.session.is_radio_12111())
+                {
                     let catalog = &self.motion.attributes;
                     p.values.retain_mut(|snapshot| {
-                        let Some(attribute) = horizon_protocol::radio_12111::attribute_name(
-                            snapshot.attribute,
-                        )
-                        .and_then(|name| catalog.id(name))
+                        let Some(attribute) =
+                            horizon_protocol::radio_12111::attribute_name(snapshot.attribute)
+                                .and_then(|name| catalog.id(name))
                         else {
                             return false;
                         };
@@ -4784,7 +4794,9 @@ impl Game<'_> {
                 self.world.game_time = p.game_time;
                 // A 1.21.11 update carries the absolute state of this level's
                 // clock. There is no world_clock registry to select it from.
-                let clock = if let Some(r) = self.remote.as_mut().filter(|r| r.session.is_radio_12111()) {
+                let clock = if let Some(r) =
+                    self.remote.as_mut().filter(|r| r.session.is_radio_12111())
+                {
                     r.clock_game_time = p.game_time;
                     p.clocks.first().cloned()
                 } else {
@@ -6679,6 +6691,7 @@ impl Game<'_> {
         let Some(player) = self.player.as_mut() else {
             return Ok(());
         };
+        player.flight_speed_multiplier = self.settings.extras.flight_speed_multiplier;
         let was_gliding = player.fall_flying;
         let dead = self.screen == Screen::Dead;
         // LivingEntity.isImmobile: a sleeper lies still in the bed.
@@ -8402,9 +8415,11 @@ impl Game<'_> {
     /// firework rocket wherever it may be used, and the server launches it.
     /// Whether the item's use succeeded, which ends the click.
     fn predict_item_on_block(&mut self, stack: &ItemStack, hit: &super::Hit, hand: Hand) -> bool {
-        if matches!(&*stack.item, "minecraft:flint_and_steel" | "minecraft:fire_charge") {
-            if !self.may_build()
-                && !self.with_hand(hand, |g| g.can_place_on_in_adventure(hit.pos))
+        if matches!(
+            &*stack.item,
+            "minecraft:flint_and_steel" | "minecraft:fire_charge"
+        ) {
+            if !self.may_build() && !self.with_hand(hand, |g| g.can_place_on_in_adventure(hit.pos))
             {
                 return false;
             }

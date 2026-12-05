@@ -150,11 +150,17 @@ pub struct Extras {
     pub feminine_body_shape: bool,
     pub chest_size: u8,
     pub torso_cloth_motion: bool,
+    pub flight_speed_multiplier: f32,
     /// Cosmetics (`horizon_cosmetics`, off unless enabled): the player's own, and the other
     /// players' (`cosmeticsMine`, `cosmeticsOthers`; both on by default).
     pub cosmetics_mine: bool,
     pub cosmetics_others: bool,
 }
+pub fn parse_flight_speed_multiplier(value: &str) -> Option<f32> {
+    let value = value.parse::<f32>().ok()?;
+    (value > 0.0 && value <= 500.0).then_some(value)
+}
+
 impl Default for Extras {
     fn default() -> Self {
         Self {
@@ -203,6 +209,7 @@ impl Default for Extras {
             feminine_body_shape: false,
             chest_size: 60,
             torso_cloth_motion: false,
+            flight_speed_multiplier: 1.0,
             cosmetics_mine: true,
             cosmetics_others: true,
         }
@@ -233,6 +240,11 @@ impl Extras {
                 "animatedCapes" => e.animated_capes = flag(e.animated_capes),
                 "feminineBodyShape" => e.feminine_body_shape = flag(e.feminine_body_shape),
                 "torsoClothMotion" => e.torso_cloth_motion = flag(e.torso_cloth_motion),
+                "flightSpeedMultiplier" => {
+                    if let Some(speed) = parse_flight_speed_multiplier(value) {
+                        e.flight_speed_multiplier = speed;
+                    }
+                }
                 "chestSize" => {
                     if let Ok(size) = value.parse::<u8>() {
                         e.chest_size = size.min(100);
@@ -366,11 +378,12 @@ impl Extras {
             bool_text(self.cosmetics_mine),
             bool_text(self.cosmetics_others),
         ) + &format!(
-            "animatedCapes:{}\nfeminineBodyShape:{}\nchestSize:{}\ntorsoClothMotion:{}\n",
+            "animatedCapes:{}\nfeminineBodyShape:{}\nchestSize:{}\ntorsoClothMotion:{}\nflightSpeedMultiplier:{}\n",
             bool_text(self.animated_capes),
             bool_text(self.feminine_body_shape),
             self.chest_size,
-            bool_text(self.torso_cloth_motion)
+            bool_text(self.torso_cloth_motion),
+            self.flight_speed_multiplier
         )
     }
     pub fn chest_depth(&self) -> f32 {
@@ -827,6 +840,18 @@ impl Item {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flight_speed_multiplier_round_trips_and_rejects_invalid_values() {
+        for value in ["0", "-2", "NaN", "inf", "501", "bogus"] {
+            assert_eq!(parse_flight_speed_multiplier(value), None);
+        }
+
+        let configured = Extras::parse("flightSpeedMultiplier:2.5");
+        assert_eq!(configured.flight_speed_multiplier, 2.5);
+        assert_eq!(Extras::parse(&configured.serialize()), configured);
+        assert_eq!(Extras::parse("").flight_speed_multiplier, 1.0);
+    }
 
     #[test]
     fn chest_size_preserves_existing_profiles_and_round_trips() {
