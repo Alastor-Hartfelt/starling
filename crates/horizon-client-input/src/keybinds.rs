@@ -14,9 +14,10 @@ pub const MAPPINGS: &[(&str, &str, &str)] = &[
     ),
     (
         "key.starling.elytra_equip",
-        "key.keyboard.unknown",
+        "key.keyboard.r",
         "inventory",
     ),
+    ("key.starling.zoom", "key.keyboard.z", "gameplay"),
     ("key.attack", "key.mouse.left", "gameplay"),
     ("key.use", "key.mouse.right", "gameplay"),
     ("key.forward", "key.keyboard.w", "movement"),

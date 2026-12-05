@@ -13,7 +13,7 @@ use horizon_client::{
     title::Mode,
 };
 use std::time::Duration;
-use winit::event::MouseButton;
+use winit::{event::MouseButton, keyboard::KeyCode};
 
 #[derive(Default)]
 pub(super) struct ExtrasState {
@@ -208,12 +208,22 @@ impl Game<'_> {
             rgba: self.extras.minimap.image.clone(),
         });
     }
-    /// A mod's zoom in effect (`native_zoom`): (factor, smooth, turning
-    /// scale); none is 1.
+    /// Active camera zoom: factor, smoothing, and turning scale.
     fn zoom_now(&self) -> (f32, bool, f64) {
-        self.native_zoom_now().map_or((1.0, true, 1.0), |z| {
-            (z.factor, z.smooth, f64::from(z.turn))
-        })
+        if let Some(z) = self.native_zoom_now() {
+            return (z.factor, z.smooth, f64::from(z.turn));
+        }
+        if self.native_playing() && !self.scoping() && self.keys.contains(&KeyCode::KeyZ) {
+            let extras = &self.settings.extras;
+            let factor = f32::from(extras.zoom_level.clamp(1, 10));
+            let turn = if extras.zoom_sensitivity {
+                1.0 / f64::from(factor)
+            } else {
+                1.0
+            };
+            return (factor, extras.zoom_smooth, turn);
+        }
+        (1.0, true, 1.0)
     }
     /// The field-of-view modifier target, divided by a smooth zoom.
     pub(super) fn zoomed_fov_target(&self, vanilla: f32) -> f32 {

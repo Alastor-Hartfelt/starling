@@ -9960,8 +9960,14 @@ impl Game<'_> {
                 (target as i16, 0, Input::Pickup),
                 (source as i16, 0, Input::Pickup),
             ];
-            let count = if outgoing.is_some() { 3 } else { 2 };
-            let (predicted, dropped) = predict_clicks(menu, env, &clicks[..count])?;
+            let quick_equip = [(source as i16, 0, Input::QuickMove)];
+            let clicks = if outgoing.is_some() {
+                clicks.as_slice()
+            } else {
+                // Vanilla's shift-click equips an item directly into the empty slot.
+                quick_equip.as_slice()
+            };
+            let (predicted, dropped) = predict_clicks(menu, env, clicks)?;
             if dropped
                 || menu.carried.is_some()
                 || menu.slot(target) != Some(&incoming)

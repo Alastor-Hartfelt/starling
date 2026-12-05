@@ -1730,14 +1730,14 @@ pub fn cape(
     {
         let phase = (m.age % 1024) as f32 * (std::f32::consts::TAU / 32.0)
             + alpha * (std::f32::consts::TAU / 32.0);
-        let bend = 0.025 + (lean / 150.0) * 0.19;
+        let bend = (lean / 150.0).clamp(0.0, 1.0) * 0.15;
         draw_bending_cape(cape, transform, uv, light, bend, phase, out);
         return;
     }
     // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.
     draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);
 }
-/// Cut the vertical faces into strips so the hem can trail while the shoulders stay pinned.
+/// Tessellate the cape so ripples can travel down and across the pinned cloth.
 fn draw_bending_cape(
     cape: &Part,
     transform: glam::Mat4,
@@ -1757,41 +1757,53 @@ fn draw_bending_cape(
             corners.rotate_left(1);
         }
         let [a, b, c, d] = corners;
-        let strips = if a[1] == d[1] { 1 } else { 6 };
-        let w = face.vertex_normal(normals)[3];
-        for strip in 0..strips {
-            let top = strip as f32 / strips as f32;
-            let bottom = (strip + 1) as f32 / strips as f32;
-            for v in [
-                interpolate(a, d, top),
-                interpolate(b, c, top),
-                interpolate(b, c, bottom),
-                interpolate(a, d, bottom),
-            ] {
-                let mut point = glam::Vec3::new(v[0], v[1], v[2]) / 16.0;
-                let y = point.y.clamp(0.0, 1.0);
-                let (sin, cos) = (phase - 7.0 * y).sin_cos();
-                let wave = 0.65 + 0.35 * sin;
-                point.z += bend * y * y * wave;
-                let slope = bend * (2.0 * y * wave - 2.45 * y * y * cos);
-                let mut normal = glam::Vec3::from_array(face.normal);
-                normal.y -= slope * normal.z;
-                let n = (normals.matrix * normal)
-                    .normalize_or_zero()
-                    .to_array()
-                    .map(|v| (v.clamp(-1.0, 1.0) * 127.0) as i8);
-                out.push(Vertex {
-                    pos: transform.transform_point3(point).to_array(),
-                    uv: [
-                        uv[0] + (uv[2] - uv[0]) * v[3],
-                        uv[1] + (uv[3] - uv[1]) * v[4],
-                    ],
-                    layer: 0,
-                    color: 0xFFFF_FFFF,
-                    light,
-                    normal: [n[0], n[1], n[2], w],
-                    glint_uv: [0.0; 2],
-                });
+        let (cols, rows) = if a[1] == d[1] {
+            // On the caps the width can run along either UV edge.
+            (
+                if a[0] == b[0] { 1 } else { 4 },
+                if a[0] == d[0] { 1 } else { 4 },
+            )
+        } else {
+            (if a[0] == b[0] { 1 } else { 4 }, 12)
+        };
+        for row in 0..rows {
+            for col in 0..cols {
+                for (u, v) in [
+                    (col, row),
+                    (col + 1, row),
+                    (col + 1, row + 1),
+                    (col, row + 1),
+                ] {
+                    let u = u as f32 / cols as f32;
+                    let v = v as f32 / rows as f32;
+                    let vertex = interpolate(interpolate(a, b, u), interpolate(d, c, u), v);
+                    let mut point = glam::Vec3::new(vertex[0], vertex[1], vertex[2]) / 16.0;
+                    let y = point.y.clamp(0.0, 1.0);
+                    let (wave, wave_slope) = (phase - 13.0 * y).sin_cos();
+                    let (ripple, ripple_slope) = (phase + 6.0 * point.x - 9.0 * y).sin_cos();
+                    let amplitude = 0.026 * wave + 0.015 * ripple;
+                    let envelope = y * y;
+                    point.z += bend * envelope + envelope * amplitude;
+                    let slope_x = envelope * 0.09 * ripple_slope;
+                    let slope_y = 2.0 * y * (bend + amplitude)
+                        - envelope * (0.338 * wave_slope + 0.135 * ripple_slope);
+                    let mut normal = glam::Vec3::from_array(face.normal);
+                    normal.x -= slope_x * normal.z;
+                    normal.y -= slope_y * normal.z;
+                    let normal = face.pack_vertex_normal(normals, normal.normalize_or_zero());
+                    out.push(Vertex {
+                        pos: transform.transform_point3(point).to_array(),
+                        uv: [
+                            uv[0] + (uv[2] - uv[0]) * vertex[3],
+                            uv[1] + (uv[3] - uv[1]) * vertex[4],
+                        ],
+                        layer: 0,
+                        color: 0xFFFF_FFFF,
+                        light,
+                        normal,
+                        glint_uv: [0.0; 2],
+                    });
+                }
             }
         }
     }

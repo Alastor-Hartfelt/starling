@@ -5,6 +5,7 @@
   "starling.options.torso_cloth_motion": "Torso Cloth Motion",
   "key.starling.elytra_swap": "Swap Elytra / Chestplate",
   "key.starling.elytra_equip": "Equip Elytra",
+  "key.starling.zoom": "Zoom",
   "starling.flyspeed.changed": "Flight speed saved at %sx",
   "starling.flyspeed.usage": "Use /flyspeed <multiplier> with a number above 0 and up to 500. Use 1 for normal speed.",
   "horizon.options.controller": "Controller",
