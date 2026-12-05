@@ -1,6 +1,8 @@
 {
   "starling.options.animated_capes": "Animated Capes",
   "starling.options.feminine_body_shape": "Feminine Body Shape",
+  "starling.options.chest_size": "Chest Size",
+  "starling.options.torso_cloth_motion": "Torso Cloth Motion",
   "key.starling.elytra_swap": "Swap Elytra / Chestplate",
   "key.starling.elytra_equip": "Equip Elytra",
   "starling.flyspeed.changed": "Creative flight speed set to %sx",

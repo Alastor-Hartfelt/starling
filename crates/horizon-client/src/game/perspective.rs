@@ -458,7 +458,12 @@ impl Game<'_> {
         };
         m.extra.ints[1] = bed;
         m.extra.model_scale = scale;
-        m.extra.feminine_body_shape = self.settings.extras.feminine_body_shape;
+        m.extra.chest_depth = self.settings.extras.chest_depth();
+        if self.settings.extras.torso_cloth_motion && m.extra.chest_depth > 0.0 && !spectator {
+            m.extra.torso_cloth.tick(velocity.y as f32);
+        } else {
+            m.extra.torso_cloth = Default::default();
+        }
         // The crouch flag is still last tick's here.
         let (from, at) =
             player_model_positions(previous_position, position, m.extra.crouching, crouching);
@@ -791,7 +796,8 @@ impl Game<'_> {
         // `extractEntityInInventory` divides the size by the entity's scale: the
         // preview is the same size whatever the player's scale.
         m.extra.model_scale = 0.0;
-        m.extra.feminine_body_shape = self.settings.extras.feminine_body_shape;
+        m.extra.chest_depth = self.settings.extras.chest_depth();
+        m.extra.torso_cloth = Default::default();
         // The render state: still, facing out, the head toward the cursor.
         m.previous = m.position;
         m.body_yaw = 180.0 + x_angle * 20.0 + spin;

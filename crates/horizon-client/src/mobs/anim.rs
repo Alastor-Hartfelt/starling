@@ -117,7 +117,8 @@ pub(crate) fn key(name: &str) -> u64 {
 /// Part poses for one draw, keyed by part name.
 #[derive(Clone, Default)]
 pub struct Poses {
-    pub(super) feminine_body_shape: bool,
+    pub(super) chest_depth: f32,
+    pub(super) torso_cloth_offset: f32,
     map: FxHashMap<u64, [f32; 9]>,
     dummy: [f32; 9],
     /// Parts with `skipDraw` set: their own cubes are not drawn, children are.
@@ -190,7 +191,8 @@ impl Poses {
     pub fn copy_from(&mut self, other: &Poses) {
         self.map.clone_from(&other.map);
         self.dummy = other.dummy;
-        self.feminine_body_shape = other.feminine_body_shape;
+        self.chest_depth = other.chest_depth;
+        self.torso_cloth_offset = other.torso_cloth_offset;
         self.skipped.clone_from(&other.skipped);
         self.hidden.clone_from(&other.hidden);
         self.version = other.version;
@@ -207,7 +209,8 @@ impl Poses {
         }
         self.map.clear();
         self.dummy = [0.0; 9];
-        self.feminine_body_shape = false;
+        self.chest_depth = 0.0;
+        self.torso_cloth_offset = 0.0;
         self.skipped.clear();
         self.hidden.clear();
         walk(model, &mut self.map);

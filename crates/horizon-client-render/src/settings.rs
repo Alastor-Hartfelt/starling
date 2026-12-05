@@ -912,6 +912,8 @@ pub enum Opt {
     ModelPart(usize),
     AnimatedCapes,
     FeminineBodyShape,
+    ChestSize,
+    TorsoClothMotion,
     MainHand,
     AllowServerListing,
     RealmsNotifications,

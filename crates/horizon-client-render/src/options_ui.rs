@@ -361,6 +361,8 @@ impl Opt {
             ][i],
             Opt::AnimatedCapes => "starling.options.animated_capes",
             Opt::FeminineBodyShape => "starling.options.feminine_body_shape",
+            Opt::ChestSize => "starling.options.chest_size",
+            Opt::TorsoClothMotion => "starling.options.torso_cloth_motion",
             Opt::MainHand => "options.mainHand",
             Opt::AllowServerListing => "options.allowServerListing",
             Opt::RealmsNotifications => "options.realmsNotifications.button",
@@ -408,6 +410,7 @@ impl Opt {
                 s.volumes[i]
             }),
             Opt::Gamma => Kind::Slider(s.gamma),
+            Opt::ChestSize => Kind::Slider(f32::from(s.extras.chest_size) / 100.0),
             Opt::MaxFps => unit(s.max_fps as f32, 10.0, 260.0),
             Opt::CloudRange => unit(s.cloud_range as f32, 2.0, 128.0),
             Opt::EntityDistance => unit(s.entity_distance, 0.5, 5.0),
@@ -739,6 +742,10 @@ impl Opt {
                 };
                 generic(c, value)
             }
+            Opt::ChestSize => Text::translate(
+                "options.percent_value",
+                &[tr(c), Text::literal(s.extras.chest_size.to_string())],
+            ),
             Opt::Gamma => match (f64::from(s.gamma) * 100.0) as i32 {
                 0 => generic(c, tr("options.gamma.min")),
                 50 => generic(c, tr("options.gamma.default")),
@@ -875,6 +882,7 @@ impl Opt {
             | Opt::DirectionalAudio => on_off(s.file.bool(self.file_key().unwrap())),
             Opt::AnimatedCapes => on_off(s.extras.animated_capes),
             Opt::FeminineBodyShape => on_off(s.extras.feminine_body_shape),
+            Opt::TorsoClothMotion => on_off(s.extras.torso_cloth_motion),
             Opt::MainHand => tr(if s.main_hand_left {
                 "options.mainHand.left"
             } else {
@@ -1070,6 +1078,7 @@ impl Opt {
             Opt::Volume(0) => s.master_volume = v,
             Opt::Volume(i) => s.volumes[i] = v,
             Opt::Gamma => s.gamma = v,
+            Opt::ChestSize => s.extras.chest_size = step(0.0, 100.0) as u8,
             Opt::MaxFps => s.max_fps = (step(1.0, 26.0) as u32) * 10,
             Opt::CloudRange => s.cloud_range = step(2.0, 128.0) as i32,
             Opt::EntityDistance => s.entity_distance = step(2.0, 20.0) / 4.0,
@@ -1331,6 +1340,7 @@ impl Opt {
             }
             Opt::AnimatedCapes => s.extras.animated_capes = !s.extras.animated_capes,
             Opt::FeminineBodyShape => s.extras.feminine_body_shape = !s.extras.feminine_body_shape,
+            Opt::TorsoClothMotion => s.extras.torso_cloth_motion = !s.extras.torso_cloth_motion,
             Opt::MainHand => s.main_hand_left = !s.main_hand_left,
             Opt::SharePresence => {
                 let n = next(s.file.int("sharePresence").clamp(0, 2) as u8, 3);
@@ -3542,6 +3552,10 @@ impl OptionsUi {
                 let mut opts: Vec<Opt> = (0..MODEL_PART_KEYS.len()).map(Opt::ModelPart).collect();
                 opts.push(Opt::AnimatedCapes);
                 opts.push(Opt::FeminineBodyShape);
+                if s.extras.feminine_body_shape {
+                    opts.push(Opt::ChestSize);
+                    opts.push(Opt::TorsoClothMotion);
+                }
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
                 if !self.skin_page {

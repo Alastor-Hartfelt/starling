@@ -1462,11 +1462,17 @@ fn draw_normals(
                     glint_uv,
                 });
             };
-            if poses.feminine_body_shape
+            if poses.chest_depth > 0.0
                 && matches!(part.name.as_str(), "body" | "jacket")
                 && poly.vertices.iter().all(|v| v[2] < 0.0)
             {
-                draw_shaped_torso_face(poly.vertices, emit, out);
+                draw_shaped_torso_face(
+                    poly.vertices,
+                    poses.chest_depth,
+                    poses.torso_cloth_offset,
+                    emit,
+                    out,
+                );
             } else {
                 for v in poly.vertices {
                     emit(v, out);
@@ -1478,10 +1484,33 @@ fn draw_normals(
         draw_normals(c, m, normals, poses, uv, scroll, color, light, overlay, out);
     }
 }
+/// Bounded cloth lag for the local avatar, advanced at world tick rate.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TorsoCloth {
+    previous_offset: f32,
+    offset: f32,
+    speed: f32,
+}
+
+impl TorsoCloth {
+    pub fn tick(&mut self, vertical_velocity: f32) {
+        self.previous_offset = self.offset;
+        let target = (vertical_velocity * 0.35).clamp(-0.25, 0.25);
+        self.speed = (self.speed + (target - self.offset) * 0.25) * 0.58;
+        self.offset = (self.offset + self.speed).clamp(-0.25, 0.25);
+    }
+
+    fn sample(self, alpha: f32) -> f32 {
+        self.previous_offset + (self.offset - self.previous_offset) * alpha.clamp(0.0, 1.0)
+    }
+}
+
 /// Sample the same upper-torso curve on skin and armor. The curve falls to zero
 /// before the sides and waist, so the rest of the original cuboid can stay flat.
 fn draw_shaped_torso_face(
     [a, b, c, d]: [[f32; 5]; 4],
+    depth: f32,
+    cloth_offset: f32,
     emit: impl Fn([f32; 5], &mut Vec<Vertex>),
     out: &mut Vec<Vertex>,
 ) {
@@ -1500,10 +1529,11 @@ fn draw_shaped_torso_face(
             let bottom = d[i] + (c[i] - d[i]) * u;
             top + (bottom - top) * v
         });
-        let x = p[0] / 3.9_f32;
-        let y = (p[1] - 4.2_f32) / 3.6_f32;
-        let shape = (1.0_f32 - x * x - y * y).max(0.0);
-        p[2] -= 1.5 * shape * shape;
+        let y = (p[1] - 4.2 - cloth_offset) / 3.6;
+        let left = (p[0] + 1.45) / 2.45;
+        let right = (p[0] - 1.45) / 2.45;
+        let lobe = |x: f32| (1.0 - x * x - y * y).max(0.0).powi(2);
+        p[2] -= depth * (lobe(left) + lobe(right));
         p
     };
     for row in 0..rows {
@@ -2043,7 +2073,9 @@ fn fox_atlas_texture<'a>(preferred: &'a str, atlas: Atlas<'_>) -> &'a str {
     }
     match preferred {
         "entity/fox/fox_snow" | "entity/fox/fox_snow_baby" => "entity/fox/snow_fox",
-        "entity/fox/fox_snow_sleep" | "entity/fox/fox_snow_sleep_baby" => "entity/fox/snow_fox_sleep",
+        "entity/fox/fox_snow_sleep" | "entity/fox/fox_snow_sleep_baby" => {
+            "entity/fox/snow_fox_sleep"
+        }
         "entity/fox/fox_baby" => "entity/fox/fox",
         "entity/fox/fox_sleep_baby" => "entity/fox/fox_sleep",
         _ => preferred,
@@ -2156,7 +2188,10 @@ fn render_visible(
     };
     let mut poses = Poses::pooled();
     poses.reset(&model);
-    poses.feminine_body_shape = avatar(m) && m.extra.feminine_body_shape && custom_body.is_none();
+    if avatar(m) && custom_body.is_none() {
+        poses.chest_depth = m.extra.chest_depth;
+        poses.torso_cloth_offset = m.extra.torso_cloth.sample(alpha);
+    }
     anim::setup(m, &s, &mut poses, &data.animations);
     if let Some(animation) = body_animation {
         animation.run(m, &s, &mut poses);
@@ -2198,7 +2233,7 @@ fn render_visible(
     let posable = match skin.as_deref_mut() {
         Some(skin) => {
             custom_body.is_none()
-                && !poses.feminine_body_shape
+                && poses.chest_depth == 0.0
                 && extra.is_empty()
                 && m.species() != Species::SulfurCube
                 && !translucent_body(m)
@@ -2819,6 +2854,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn torso_cloth_stays_bounded_and_settles() {
+        let mut cloth = TorsoCloth::default();
+        for _ in 0..20 {
+            cloth.tick(2.0);
+            assert!(cloth.sample(0.5).abs() <= 0.25);
+        }
+        assert!(cloth.sample(1.0) > 0.1);
+        for _ in 0..40 {
+            cloth.tick(0.0);
+        }
+        assert!(cloth.sample(1.0).abs() < 0.001);
+    }
+
+    #[test]
     fn creeper_swelling_uses_local_fuse_and_keeps_java_zero_division() {
         let mut mob = Mob::new(
             1,
@@ -2998,15 +3047,21 @@ mod tests {
 
     #[test]
     fn fox_textures_follow_the_available_atlas() {
-        let old = |name: &str| matches!(name, "entity/fox/snow_fox" | "entity/fox/snow_fox_sleep")
-            .then_some([0.0; 4]);
+        let old = |name: &str| {
+            matches!(name, "entity/fox/snow_fox" | "entity/fox/snow_fox_sleep").then_some([0.0; 4])
+        };
         for key in ["entity/fox/fox_snow", "entity/fox/fox_snow_baby"] {
             assert_eq!(fox_atlas_texture(key, &old), "entity/fox/snow_fox");
         }
-        assert_eq!(fox_atlas_texture("entity/fox/fox_snow_sleep_baby", &old),
-            "entity/fox/snow_fox_sleep");
+        assert_eq!(
+            fox_atlas_texture("entity/fox/fox_snow_sleep_baby", &old),
+            "entity/fox/snow_fox_sleep"
+        );
         let new = |_: &str| Some([0.0; 4]);
-        assert_eq!(fox_atlas_texture("entity/fox/fox_snow_baby", &new), "entity/fox/fox_snow_baby");
+        assert_eq!(
+            fox_atlas_texture("entity/fox/fox_snow_baby", &new),
+            "entity/fox/fox_snow_baby"
+        );
     }
 
     #[test]

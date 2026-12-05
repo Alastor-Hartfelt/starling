@@ -148,6 +148,8 @@ pub struct Extras {
     pub music_page: bool,
     pub animated_capes: bool,
     pub feminine_body_shape: bool,
+    pub chest_size: u8,
+    pub torso_cloth_motion: bool,
     /// Cosmetics (`horizon_cosmetics`, off unless enabled): the player's own, and the other
     /// players' (`cosmeticsMine`, `cosmeticsOthers`; both on by default).
     pub cosmetics_mine: bool,
@@ -199,6 +201,8 @@ impl Default for Extras {
             music_page: false,
             animated_capes: false,
             feminine_body_shape: false,
+            chest_size: 60,
+            torso_cloth_motion: false,
             cosmetics_mine: true,
             cosmetics_others: true,
         }
@@ -228,6 +232,12 @@ impl Extras {
             match key.trim() {
                 "animatedCapes" => e.animated_capes = flag(e.animated_capes),
                 "feminineBodyShape" => e.feminine_body_shape = flag(e.feminine_body_shape),
+                "torsoClothMotion" => e.torso_cloth_motion = flag(e.torso_cloth_motion),
+                "chestSize" => {
+                    if let Ok(size) = value.parse::<u8>() {
+                        e.chest_size = size.min(100);
+                    }
+                }
                 "fullbright" => e.fullbright = flag(e.fullbright),
                 "dynamicLights" => e.dynamic_lights = flag(e.dynamic_lights),
                 "zoom" => e.zoom = flag(e.zoom),
@@ -356,10 +366,19 @@ impl Extras {
             bool_text(self.cosmetics_mine),
             bool_text(self.cosmetics_others),
         ) + &format!(
-            "animatedCapes:{}\nfeminineBodyShape:{}\n",
+            "animatedCapes:{}\nfeminineBodyShape:{}\nchestSize:{}\ntorsoClothMotion:{}\n",
             bool_text(self.animated_capes),
-            bool_text(self.feminine_body_shape)
+            bool_text(self.feminine_body_shape),
+            self.chest_size,
+            bool_text(self.torso_cloth_motion)
         )
+    }
+    pub fn chest_depth(&self) -> f32 {
+        if self.feminine_body_shape {
+            f32::from(self.chest_size) * 0.025
+        } else {
+            0.0
+        }
     }
     /// Binds the extra key `name` (`SORT_KEY`); false for
     /// another name (a vanilla mapping).
@@ -808,6 +827,20 @@ impl Item {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chest_size_preserves_existing_profiles_and_round_trips() {
+        let legacy = Extras::parse("feminineBodyShape:true");
+        assert_eq!(legacy.chest_depth(), 1.5);
+        assert!(!legacy.torso_cloth_motion);
+
+        let adjusted = Extras::parse("feminineBodyShape:true\nchestSize:45\ntorsoClothMotion:true");
+        assert_eq!(adjusted.chest_size, 45);
+        assert!(adjusted.torso_cloth_motion);
+        assert_eq!(Extras::parse(&adjusted.serialize()), adjusted);
+        assert_eq!(Extras::parse("chestSize:255").chest_size, 100);
+        assert_eq!(Extras::parse("chestSize:70").chest_depth(), 0.0);
+    }
 
     #[test]
     fn everything_is_off_by_default_and_round_trips() {

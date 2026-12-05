@@ -71,11 +71,38 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: radio-engine-preview-arm64
+      - name: Configure Radio Preview signing
+        env:
+          RADIO_PREVIEW_KEYSTORE_BASE64: ${{ secrets.RADIO_PREVIEW_KEYSTORE_BASE64 }}
+          RADIO_PREVIEW_STORE_PASSWORD: ${{ secrets.RADIO_PREVIEW_STORE_PASSWORD }}
+          RADIO_PREVIEW_KEY_PASSWORD: ${{ secrets.RADIO_PREVIEW_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RADIO_PREVIEW_KEYSTORE_BASE64" ] && [ -z "$RADIO_PREVIEW_STORE_PASSWORD" ] && [ -z "$RADIO_PREVIEW_KEY_PASSWORD" ]; then
+            echo "::warning::Radio Preview signing is not configured. This test APK uses a temporary key and cannot update an existing install signed with a different key."
+            exit 0
+          fi
+          if [ -z "$RADIO_PREVIEW_KEYSTORE_BASE64" ] || [ -z "$RADIO_PREVIEW_STORE_PASSWORD" ] || [ -z "$RADIO_PREVIEW_KEY_PASSWORD" ]; then
+            echo "::error::All three Radio Preview signing secrets are required."
+            exit 1
+          fi
+          umask 077
+          keystore="$RUNNER_TEMP/radio-preview.jks"
+          printf '%s' "$RADIO_PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          keytool -list -keystore "$keystore" -storepass:env RADIO_PREVIEW_STORE_PASSWORD -alias radio-preview >/dev/null
+          {
+            echo "HORIZON_ANDROID_KEYSTORE=$keystore"
+            echo "HORIZON_ANDROID_KEY_ALIAS=radio-preview"
+            echo "HORIZON_ANDROID_STORE_PASSWORD=$RADIO_PREVIEW_STORE_PASSWORD"
+            echo "HORIZON_ANDROID_KEY_PASSWORD=$RADIO_PREVIEW_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Build the preview APK
         # Leave room above older previews, which used the fixed version code 13.
         run: |
           python3 packaging/android/build_apk.py --abi arm64-v8a --profile quick --preview \
             --version-code "$((1000 + GITHUB_RUN_NUMBER))"
+      - name: Remove the signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/radio-preview.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: radio-android-arm64-engine-preview
