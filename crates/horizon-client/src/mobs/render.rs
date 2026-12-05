@@ -1531,14 +1531,25 @@ fn draw_shaped_torso_face(
             let bottom = d[i] + (c[i] - d[i]) * u;
             top + (bottom - top) * v
         });
-        // Taper each side to the same flat center seam and outer edges.
-        let x = (p[0].abs() - 1.875) / 1.875;
+        // Overlap the inner slopes so the contours meet in a shallow center dip.
         let y = (p[1] - 4.2 - cloth_offset) / 3.6;
-        let contour = (1.0 - x * x - y * y).max(0.0);
-        p[2] -= depth * contour * contour;
-        let slope = 4.0 * depth * contour;
-        let normal =
-            glam::Vec3::new(slope * x * p[0].signum() / 1.875, slope * y / 3.6, -1.0).normalize();
+        let contour = |side: f32| {
+            let distance = side * p[0] - 1.375;
+            let width = if distance < 0.0 { 1.95 } else { 2.375 };
+            let x = distance / width;
+            let weight = (1.0 - x * x - y * y).max(0.0);
+            (weight, side * x * weight / width)
+        };
+        let (left, left_dx) = contour(-1.0);
+        let (right, right_dx) = contour(1.0);
+        p[2] -= depth * (left * left + right * right);
+        let slope = 4.0 * depth;
+        let normal = glam::Vec3::new(
+            slope * (left_dx + right_dx),
+            slope * y * (left + right) / 3.6,
+            -1.0,
+        )
+        .normalize();
         (p, normal)
     };
     for row in 0..rows {
