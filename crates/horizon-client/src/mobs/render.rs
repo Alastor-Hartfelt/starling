@@ -1527,9 +1527,13 @@ fn draw_shaped_torso_face(
     // Use an even grid so the center seam is sampled exactly.
     let (cols, rows) = (2 * subdivisions(a, b), subdivisions(a, d));
     let spacing = f32::from(spacing.min(100)) / 100.0;
-    let center = 1.375 + 0.5 * spacing;
-    let inner_width = 1.95 - 0.075 * spacing;
-    let outer_width = 3.75 - center;
+    let inner_edge = 0.25 + 0.75 * spacing;
+    let center_depth = 0.82 * (1.0 - spacing);
+    // A short bevel joins each flat panel to the surrounding torso.
+    let bevel = |value: f32, start: f32, end: f32| {
+        let t = ((value - start) / (end - start)).clamp(0.0, 1.0);
+        (t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / (end - start))
+    };
     let sample = |u: usize, v: usize| {
         let (u, v) = (u as f32 / cols as f32, v as f32 / rows as f32);
         let mut p = std::array::from_fn(|i| {
@@ -1537,29 +1541,23 @@ fn draw_shaped_torso_face(
             let bottom = d[i] + (c[i] - d[i]) * u;
             top + (bottom - top) * v
         });
-        // Low spacing blends the inner slopes. Maximum spacing leaves the seam flat.
-        let y = (p[1] - 4.2 - cloth_offset) / 3.6;
-        let contour = |side: f32| {
-            let distance = side * p[0] - center;
-            let width = if distance < 0.0 {
-                inner_width
-            } else {
-                outer_width
-            };
-            let x = distance / width;
-            let weight = (1.0 - x * x - y * y).max(0.0);
-            (weight, side * x * weight / width)
-        };
-        let (left, left_dx) = contour(-1.0);
-        let (right, right_dx) = contour(1.0);
-        p[2] -= depth * (left * left + right * right);
-        let slope = 4.0 * depth;
-        let normal = glam::Vec3::new(
-            slope * (left_dx + right_dx),
-            slope * y * (left + right) / 3.6,
-            -1.0,
-        )
-        .normalize();
+        let x = p[0].abs();
+        let y = p[1] - cloth_offset;
+        let (inner, inner_slope) = bevel(x, 0.0, inner_edge);
+        let (outer, outer_slope) = bevel(x, 3.65, 2.65);
+        let (top, top_slope) = bevel(y, 0.55, 2.35);
+        let (bottom, bottom_slope) = bevel(y, 7.45, 5.0);
+
+        let panel = center_depth + (1.0 - center_depth) * inner;
+        let horizontal = panel * outer;
+        let vertical = top * bottom;
+        p[2] -= depth * horizontal * vertical;
+
+        let dx = ((1.0 - center_depth) * inner_slope * outer + panel * outer_slope)
+            * p[0].signum();
+        let dy = top_slope * bottom + top * bottom_slope;
+        let normal = glam::Vec3::new(-depth * dx * vertical, -depth * horizontal * dy, -1.0)
+            .normalize();
         (p, normal)
     };
     for row in 0..rows {
