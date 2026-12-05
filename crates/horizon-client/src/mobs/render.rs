@@ -1440,7 +1440,7 @@ fn draw_normals(
     if !poses.skips(part) {
         for poly in &part.polygons {
             let normal = poly.vertex_normal(normals);
-            let emit = |v: [f32; 5], out: &mut Vec<Vertex>| {
+            let emit = |v: [f32; 5], normal, out: &mut Vec<Vertex>| {
                 let pos = m.transform_point3(glam::Vec3::new(v[0], v[1], v[2]) / 16.0);
                 // The armour glint scrolls the layer's model UV in the shader;
                 // the item path already passed its transformed UV.
@@ -1464,18 +1464,19 @@ fn draw_normals(
             };
             if poses.chest_depth > 0.0
                 && matches!(part.name.as_str(), "body" | "jacket")
+                && poly.normal == [0.0, 0.0, -1.0]
                 && poly.vertices.iter().all(|v| v[2] < 0.0)
             {
                 draw_shaped_torso_face(
                     poly.vertices,
                     poses.chest_depth,
                     poses.torso_cloth_offset,
-                    emit,
+                    |v, normal, out| emit(v, poly.pack_vertex_normal(normals, normal), out),
                     out,
                 );
             } else {
                 for v in poly.vertices {
-                    emit(v, out);
+                    emit(v, normal, out);
                 }
             }
         }
@@ -1511,7 +1512,7 @@ fn draw_shaped_torso_face(
     [a, b, c, d]: [[f32; 5]; 4],
     depth: f32,
     cloth_offset: f32,
-    emit: impl Fn([f32; 5], &mut Vec<Vertex>),
+    emit: impl Fn([f32; 5], glam::Vec3, &mut Vec<Vertex>),
     out: &mut Vec<Vertex>,
 ) {
     let subdivisions = |u: [f32; 5], v: [f32; 5]| {
@@ -1521,7 +1522,8 @@ fn draw_shaped_torso_face(
             .ceil()
             .clamp(1.0, 12.0) as usize
     };
-    let (cols, rows) = (subdivisions(a, b), subdivisions(a, d));
+    // Use an even grid so the center seam is sampled exactly.
+    let (cols, rows) = (2 * subdivisions(a, b), subdivisions(a, d));
     let sample = |u: usize, v: usize| {
         let (u, v) = (u as f32 / cols as f32, v as f32 / rows as f32);
         let mut p = std::array::from_fn(|i| {
@@ -1529,12 +1531,19 @@ fn draw_shaped_torso_face(
             let bottom = d[i] + (c[i] - d[i]) * u;
             top + (bottom - top) * v
         });
+        // Taper each side to the same flat center seam and outer edges.
+        let x = (p[0].abs() - 1.875) / 1.875;
         let y = (p[1] - 4.2 - cloth_offset) / 3.6;
-        let left = (p[0] + 1.45) / 2.45;
-        let right = (p[0] - 1.45) / 2.45;
-        let lobe = |x: f32| (1.0 - x * x - y * y).max(0.0).powi(2);
-        p[2] -= depth * (lobe(left) + lobe(right));
-        p
+        let contour = (1.0 - x * x - y * y).max(0.0);
+        p[2] -= depth * contour * contour;
+        let slope = 4.0 * depth * contour;
+        let normal = glam::Vec3::new(
+            slope * x * p[0].signum() / 1.875,
+            slope * y / 3.6,
+            -1.0,
+        )
+        .normalize();
+        (p, normal)
     };
     for row in 0..rows {
         for col in 0..cols {
@@ -1544,7 +1553,8 @@ fn draw_shaped_torso_face(
                 (col + 1, row + 1),
                 (col, row + 1),
             ] {
-                emit(sample(u, v), out);
+                let (vertex, normal) = sample(u, v);
+                emit(vertex, normal, out);
             }
         }
     }

@@ -122,7 +122,11 @@ pub struct Polygon {
 }
 impl Polygon {
     fn vertex_normal(&self, pose: ModelNormals) -> [i8; 4] {
-        let n = pose.matrix * glam::Vec3::from_array(self.normal);
+        self.pack_vertex_normal(pose, glam::Vec3::from_array(self.normal))
+    }
+
+    fn pack_vertex_normal(&self, pose: ModelNormals, normal: glam::Vec3) -> [i8; 4] {
+        let n = pose.matrix * normal;
         let n = if pose.trusted {
             n
         } else {
