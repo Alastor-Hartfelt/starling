@@ -939,7 +939,10 @@ mod tests {
     use super::*;
     #[test]
     fn legacy_elytra_equip_binding_migrates_without_losing_custom_keys() {
-        let legacy = "key_key.starling.elytra_equip:";
+        let legacy = format!(
+            "version:{}\nkey_key.starling.elytra_equip:",
+            horizon_world::DATA_VERSION
+        );
         let action = "key.starling.elytra_equip";
         let mut settings = Settings::parse(&format!("{legacy}key.keyboard.unknown"));
         assert_eq!(settings.keys.get(action), "key.keyboard.r");
