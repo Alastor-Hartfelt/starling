@@ -7761,15 +7761,19 @@ impl Game<'_> {
         }
     }
 
+    fn elytra_binding_press(&mut self, binding: &str) {
+        let equip = binding == self.settings.keys.get("key.starling.elytra_equip");
+        if equip || binding == self.settings.keys.get("key.starling.elytra_swap") {
+            self.swap_elytra(equip);
+        }
+    }
+
     fn mapped_key_event(&mut self, key: KeyCode, pressed: bool, repeat: bool) -> Result<()> {
         if pressed
             && !repeat
             && let Some(binding) = horizon_client::keybinds::key_name(key)
         {
-            let equip = binding == self.settings.keys.get("key.starling.elytra_equip");
-            if equip || binding == self.settings.keys.get("key.starling.elytra_swap") {
-                self.swap_elytra(equip);
-            }
+            self.elytra_binding_press(binding);
         }
         for mapped in self.settings.keys.translate_all(key) {
             match mapped {
@@ -18086,6 +18090,9 @@ impl Game<'_> {
                             if pressed && !self.captured {
                                 self.capture(true);
                                 return Ok(());
+                            }
+                            if pressed {
+                                self.elytra_binding_press(&horizon_client::keybinds::mouse_name(button));
                             }
                             self.extras_mouse(button, pressed);
                             if pressed

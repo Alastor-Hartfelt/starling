@@ -1115,6 +1115,9 @@ impl Game<'_> {
             return self.answer_pack_prompt(false);
         }
         self.physical_keys.insert(key);
+        if let Some(binding) = horizon_client::keybinds::key_name(key) {
+            self.elytra_binding_press(binding);
+        }
         // The window's shortcuts come before any screen, here too.
         if self.screenshot_shortcut(key, false) {
             return Ok(());

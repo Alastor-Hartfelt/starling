@@ -684,7 +684,7 @@ impl Settings {
             f.set("resourcePacks", V::List(self.resource_packs.clone()));
         }
         for (name, key) in self.keys.saved() {
-            put_s(&mut f, &format!("key_{name}"), &key);
+            put_s(&mut f, &crate::options_file::key_binding_option(name), &key);
         }
         f
     }
@@ -937,6 +937,21 @@ pub enum Opt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_elytra_equip_binding_migrates_without_losing_custom_keys() {
+        let legacy = "key_key.starling.elytra_equip:";
+        let action = "key.starling.elytra_equip";
+        let mut settings = Settings::parse(&format!("{legacy}key.keyboard.unknown"));
+        assert_eq!(settings.keys.get(action), "key.keyboard.r");
+        assert_eq!(
+            Settings::parse(&format!("{legacy}key.keyboard.j")).keys.get(action),
+            "key.keyboard.j"
+        );
+        settings.keys.set(action, "key.keyboard.unknown");
+        let saved = Settings::parse(&settings.serialize());
+        assert_eq!(saved.keys.get(action), "key.keyboard.unknown");
+    }
+
     #[test]
     fn the_narrator_reads_its_status_and_the_voice_under_master() {
         let s = Settings::parse("narrator:2\nsoundCategory_master:0.5\nsoundCategory_voice:0.5\n");

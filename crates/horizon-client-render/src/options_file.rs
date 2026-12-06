@@ -252,7 +252,7 @@ static TABLE: LazyLock<Vec<Def>> = LazyLock::new(|| {
     ];
     for (name, key, _) in crate::keybinds::MAPPINGS {
         t.push(def(
-            &format!("key_{name}"),
+            &key_binding_option(name),
             Kind::Key,
             V::Str((*key).to_owned()),
         ));
@@ -500,6 +500,13 @@ impl Default for OptionsFile {
     }
 }
 
+pub(crate) fn key_binding_option(name: &str) -> String {
+    if name == "key.starling.elytra_equip" {
+        return "key_key.starling.elytra_equip_binding".into();
+    }
+    format!("key_{name}")
+}
+
 impl OptionsFile {
     fn index(key: &str) -> Option<usize> {
         TABLE.iter().position(|d| d.key == key)
@@ -584,7 +591,7 @@ impl OptionsFile {
     }
     /// Key mapping value by mapping name.
     pub fn key_binding(&self, name: &str) -> String {
-        self.string(&format!("key_{name}"))
+        self.string(&key_binding_option(name))
     }
 
     /// `Options.load` on the text of an options file.
@@ -595,6 +602,13 @@ impl OptionsFile {
             if let Some((k, v)) = line.split_once(':') {
                 raw.insert(k.to_owned(), v.to_owned());
             }
+        }
+        // Older previews saved the original unassigned default as an explicit key.
+        if let Some(key) = raw.remove("key_key.starling.elytra_equip")
+            && key != "key.keyboard.unknown"
+        {
+            raw.entry(key_binding_option("key.starling.elytra_equip"))
+                .or_insert(key);
         }
         let version = raw
             .get("version")

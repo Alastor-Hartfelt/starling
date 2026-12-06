@@ -845,6 +845,7 @@ impl Game<'_> {
             return;
         };
         if down {
+            self.elytra_binding_press(name);
             self.mobile.custom_keys.insert(key);
             self.physical_keys.insert(key);
         } else {
@@ -1062,6 +1063,9 @@ impl Game<'_> {
         if !matches!(self.screen, Screen::Inventory | Screen::Creative) {
             if down && !self.captured && self.focused {
                 self.capture(true);
+            }
+            if down {
+                self.elytra_binding_press(&horizon_client::keybinds::mouse_name(button));
             }
             self.extras_mouse(button, down);
             self.native_mouse_button_post(
