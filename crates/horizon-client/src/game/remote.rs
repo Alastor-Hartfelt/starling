@@ -9983,7 +9983,12 @@ impl Game<'_> {
             Some(true)
         });
         if !sent.is_empty() && self.remote.is_some() {
-            self.send_clicks(container, sent);
+            if self.creative {
+                // Creative inventory edits use slot updates, not survival click predictions.
+                self.send_creative_slots();
+            } else {
+                self.send_clicks(container, sent);
+            }
         }
     }
     fn send_clicks(&mut self, container: i32, clicks: Vec<Predicted>) {
