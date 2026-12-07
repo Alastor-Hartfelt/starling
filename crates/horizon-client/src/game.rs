@@ -7733,6 +7733,9 @@ impl Game<'_> {
             .as_ref()
             .is_some_and(|stack| &*stack.item == ELYTRA);
         if equip_only && wearing_elytra {
+            if let Some(slot) = self.inventory.iter().position(Option::is_none) {
+                self.swap_inventory_chest(slot, CHEST);
+            }
             return;
         }
 
