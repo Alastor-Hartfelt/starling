@@ -9953,7 +9953,7 @@ impl Game<'_> {
         self.menu_session(|menu, env, to_menu| {
             let source = to_menu(inventory)?;
             let target = to_menu(chest)?;
-            let incoming = menu.slot(source)?.clone();
+            let incoming = menu.slot(source).cloned();
             let outgoing = menu.slot(target).cloned();
             let clicks = [
                 (source as i16, 0, Input::Pickup),
@@ -9961,7 +9961,11 @@ impl Game<'_> {
                 (source as i16, 0, Input::Pickup),
             ];
             let quick_equip = [(source as i16, 0, Input::QuickMove)];
-            let clicks = if outgoing.is_some() {
+            let remove = [(target as i16, 0, Input::Pickup), (source as i16, 0, Input::Pickup)];
+            let clicks = if incoming.is_none() {
+                if outgoing.is_none() { return Some(false); }
+                remove.as_slice()
+            } else if outgoing.is_some() {
                 clicks.as_slice()
             } else {
                 // Vanilla's shift-click equips an item directly into the empty slot.
@@ -9970,7 +9974,7 @@ impl Game<'_> {
             let (predicted, dropped) = predict_clicks(menu, env, clicks)?;
             if dropped
                 || menu.carried.is_some()
-                || menu.slot(target) != Some(&incoming)
+                || menu.slot(target) != incoming.as_ref()
                 || menu.slot(source) != outgoing.as_ref()
             {
                 return Some(false);
